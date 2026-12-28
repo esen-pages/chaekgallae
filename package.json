@@ -1,0 +1,13 @@
+{
+  "name": "chaekgallae",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "collect": "node --env-file=.env scripts/collect-books.mjs",
+    "sync": "node --env-file-if-exists=.env scripts/sync-genrank.mjs",
+    "build": "node scripts/build.mjs",
+    "dev": "npx serve dist"
+  }
+}
