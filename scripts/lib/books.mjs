@@ -70,3 +70,7 @@ export function readTable(text = readFileSync('data/books.psv', 'utf8')) {
     };
   });
 }
+
+/** data/intros.psv: 화면용 제목 → 책 소개 한 문장. */
+export const readIntros = (text = readFileSync('data/intros.psv', 'utf8')) =>
+  new Map(text.split('\n').filter(l => l && !l.startsWith('#')).map(l => l.split('|')));

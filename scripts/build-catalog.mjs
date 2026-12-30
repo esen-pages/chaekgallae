@@ -1,7 +1,7 @@
 // 책 표, 위키백과 정보, GenRank 자료를 합쳐 화면이 읽을 src/catalog.json을 만든다.
 // GenRank 원본 응답은 결과에 넣지 않는다.
 import {existsSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
-import {displayTitle, readTable, shelfOf} from './lib/books.mjs';
+import {displayTitle, readIntros, readTable, shelfOf} from './lib/books.mjs';
 import {buildExposure} from './lib/exposure.mjs';
 import {HIGH_FIT, fitness, order, splitThemes} from './lib/rank.mjs';
 import {joinWords, josa} from '../src/words.mjs';
@@ -25,6 +25,8 @@ const gen = genrank();
 const table = new Map(readTable().map(b => [b.title, b]));
 const books = json('raw/books.json').map(b => ({...b, ...table.get(b.title), tags: [...b.tags, ...table.get(b.title).genres], name: displayTitle(b.title)}));
 if (books.length !== table.size) throw new Error('책 표와 raw/books.json이 다릅니다. npm run collect를 먼저 실행해 주세요.');
+const intros = readIntros(), bare = books.filter(b => !intros.has(b.name)).map(b => b.name);
+if (bare.length) throw new Error('data/intros.psv에 소개가 없는 책: ' + bare.join(', '));
 const exposureOf = gen ? buildExposure({...gen, books})
   : () => ({exposure: {status: 'pending', mentions: null, responses: 0, cause: 'insufficient_sample', scope: 'GenRank 자료 연결 전'}});
 for (const b of books) b.exposure = exposureOf(b).exposure;
@@ -55,7 +57,7 @@ const catalog = {
   genrankUrl: 'https://www.genrank.com/ko-kr/c/content-books',
   ...(gen && {maxUnconfirmed: 1}),
   exampleBookIds: EXAMPLES.flatMap(t => books.find(b => b.name === t)?.id ?? []),
-  books: books.map(b => ({id: b.id, title: b.name, author: b.author, coverUrl: null, pagePath: `book/${b.id}/`, source: b.url ? '한국어 위키백과' : null, sourceUrl: b.url, kind: b.fiction ? 'fiction' : 'nonfiction', genre: shelfOf(b),
+  books: books.map(b => ({id: b.id, title: b.name, author: b.author, coverUrl: null, pagePath: `book/${b.id}/`, source: b.url ? '한국어 위키백과' : null, sourceUrl: b.url, kind: b.fiction ? 'fiction' : 'nonfiction', genre: shelfOf(b), intro: intros.get(b.name),
     themes: b.themes, exposure: b.exposure})),
   reasons: reasons.map(({id, label}) => ({id, label})), groups,
 };

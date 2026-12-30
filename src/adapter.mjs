@@ -25,6 +25,9 @@ export function pickFocus(data, bookId, reasonId, used = new Set()) {
   return [...focus.filter(t => !used.has(t)), ...focus.filter(t => used.has(t))].slice(0, 2);
 }
 
+/** 추천 점수를 100점으로 바꾼다. 알고리즘 점수 3점 이상이면 100점이다. */
+export const points = score => Math.round(Math.min(1, score / 3) * 100);
+
 export const LIKED = 0.3; // 지금까지 좋아한 주제가 더할 수 있는 최대 점수. 방금 고른 이유보다 앞서지 않게 작게 둔다.
 
 /** 최근 두 권과 작가가 겹치지 않게 하나씩 고른다. */

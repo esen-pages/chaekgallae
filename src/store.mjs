@@ -1,5 +1,5 @@
 // 지도 상태. 화면과 저장소를 모르는 순수 함수라서 되돌리기와 테스트가 쉽다. 바꿀 때는 항상 새 지도를 돌려준다.
-// nodes: 지도에 놓인 책 {id, bookId, title, author, parent, branch, dir, chosen, why, exposure, week}
+// nodes: 지도에 놓인 책 {id, bookId, title, author, parent, branch, dir, chosen, why, score, exposure, week}
 // branches: 책에서 뻗은 이유 {id, parent, reasonId, focus, dir, children}. focus는 이름표에 쓴 주제다. 고르지 않은 책도 늘 펼쳐 둔다.
 export const KEY = 'chaekgallae.v2';
 export const ROOT = 'n1';
@@ -47,7 +47,7 @@ export function addBranch(map, parentId, result, focus = []) {
     const id = 'b' + m.seq++;
     const children = result.items.map(i => {
       const n = 'n' + m.seq++;
-      m.nodes[n] = {id: n, ...brief(i.book), parent: parentId, branch: id, dir, chosen: false, why: i.why, exposure: i.exposure, week: result.weekStart};
+      m.nodes[n] = {id: n, ...brief(i.book), parent: parentId, branch: id, dir, chosen: false, why: i.why, score: i.score, exposure: i.exposure, week: result.weekStart};
       return n;
     });
     m.branches[id] = {id, parent: parentId, reasonId: result.reasonId, focus, dir, children};

@@ -1,5 +1,5 @@
 // 화면. 스튜디오(제미나이) 디자인을 바탕으로 했고, 지도 상태는 store.mjs, 자리 계산은 layout.mjs가 맡는다.
-import {getReasons, loadCatalog, pickFocus, recommend, searchBooks} from './adapter.mjs';
+import {getReasons, loadCatalog, pickFocus, points, recommend, searchBooks} from './adapter.mjs';
 import {joinWords} from './words.mjs';
 import {curve, layout, slotsOf} from './layout.mjs';
 import * as store from './store.mjs';
@@ -205,6 +205,14 @@ function ribbon(x1, y1, x2, y2, dir, w1, w2) {
 }
 const depth = id => map.nodes[id].parent ? 1 + depth(map.nodes[id].parent) : 0;
 
+/** 추천받을 때의 점수. 점수를 저장하지 않던 때의 지도는 지금 자료에서 찾고, 시작 책에는 점수가 없다. */
+function scoreOf(n) {
+  if (!n.branch) return null;
+  const from = map.nodes[n.parent].bookId, {reasonId} = map.branches[n.branch];
+  const score = n.score ?? data.groups.find(g => g.bookId === from && g.reasonId === reasonId)?.candidates.find(c => c.bookId === n.bookId)?.score;
+  return score === undefined ? null : points(score);
+}
+
 function bookCard(id) {
   const n = map.nodes[id], root = id === store.ROOT, status = store.status(map, id), reasonId = map.branches[n.branch]?.reasonId;
   const e = el('button', `book-node status-${status}${root ? ' is-root' : ''}${selected === id ? ' is-selected' : ''}${recent && n.branch === recent && !still.matches ? ' node-appear' : ''}`, '', () => openBook(id));
@@ -214,9 +222,10 @@ function bookCard(id) {
   row.append(text);
   const favorite = store.isLiked(liked, n.bookId);
   if (favorite) row.append(heart(true, 'node-like-mark'));
-  else if (!data.isMock) row.append(el('span', 'node-mention-hint', exposureOf(n).short));
+  const score = scoreOf(n);
+  if (score !== null) row.append(el('span', 'node-score', score + '점'));
   e.append(el('div', 'node-title', n.title), el('div', 'node-author', n.author), row);
-  e.setAttribute('aria-label', [n.title, n.author, statusText(id), favorite && '관심 도서', notes[n.bookId] && `감상: ${notes[n.bookId]}`].filter(Boolean).join(', '));
+  e.setAttribute('aria-label', [n.title, n.author, statusText(id), score !== null && `추천 점수 ${score}점`, favorite && '관심 도서', notes[n.bookId] && `감상: ${notes[n.bookId]}`].filter(Boolean).join(', '));
   return e;
 }
 /** 고른 책 카드 바로 아래에 붙는 한 줄 감상 칸. 쓰는 대로 저장한다. */
@@ -376,6 +385,8 @@ function whySection(n) {
   line.style.color = swatch.style.backgroundColor = color(reasonId);
   line.append(swatch, el('span', '', `'${branchName(map.branches[n.branch])}' 가지로 이어진 이유`));
   section.append(line, el('p', 'panel-why', n.why));
+  const score = scoreOf(n);
+  if (score !== null) section.append(el('p', 'panel-score', `추천 점수 ${score}점 (100점 만점)`));
   return section;
 }
 function link(text, href, outside = true) {
@@ -394,8 +405,7 @@ function evidenceSection(n) {
 function aboutSection(n) {
   const b = books.get(n.bookId), section = el('section');
   if (!b) { section.append(el('p', 'panel-intro', '이번 자료에서 빠진 책이라 추천받을 때의 정보만 보여 드려요.')); return section; }
-  if (b.genre) section.append(el('h3', 'panel-section-label', '장르'), el('p', 'panel-intro', b.genre));
-  if (b.themes?.length) section.append(el('h3', 'panel-section-label', '이 책의 주제'), el('p', 'panel-intro', b.themes.join(', ')));
+  if (b.intro) section.append(el('h3', 'panel-section-label', '책 소개'), el('p', 'panel-intro', b.intro));
   if (b.sourceUrl) section.append(link(`${b.source}에서 보기 ↗`, b.sourceUrl));
   return section;
 }
@@ -408,7 +418,7 @@ function openPanel(id) {
   $('evidence-status').style.color = !root && n.chosen ? color(map.branches[n.branch].reasonId) : 'var(--ink-muted)';
   $('evidence-title').textContent = n.title;
   $('evidence-author').textContent = n.author;
-  $('evidence-body').replaceChildren(...[n.chosen && reasonSection(id), !root && whySection(n), evidenceSection(n), aboutSection(n)].filter(Boolean));
+  $('evidence-body').replaceChildren(...[n.chosen && reasonSection(id), aboutSection(n), !root && whySection(n), evidenceSection(n)].filter(Boolean));
   $('evidence-body').scrollTop = 0;
 
   const row = el('div', 'panel-action-row'), on = store.isLiked(liked, n.bookId);

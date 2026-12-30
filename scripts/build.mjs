@@ -54,12 +54,13 @@ writeFileSync('dist/index.html', readFileSync('dist/index.html', 'utf8').replace
 
 for (const b of data.books) {
   const groups = data.groups.filter(g => g.bookId === b.id);
-  const desc = `『${b.title}』을(를) 재밌게 읽었다면? 좋아한 점에 따라 이어지는 다음 책을 만나 보세요.`;
+  const desc = `${b.intro} 재밌게 읽었다면 이어지는 다음 책을 만나 보세요.`;
   const evidence = e => e.status === 'measured' ? ` AI 답변 ${e.responses}개 중 ${e.mentions}개에서 언급됐어요.` : e.status === 'unobserved' ? ` AI 답변 ${e.responses}개에서는 보이지 않았어요.` : '';
   mkdirSync('dist/' + b.pagePath, {recursive: true});
   writeFileSync(`dist/${b.pagePath}index.html`, page({
     title: `『${b.title}』 다음에 읽을 책 | 책갈래`, desc, path: b.pagePath, up: '../../', image: `og/${b.id}.png`,
     body: `<h1>${esc(b.title)}</h1>${b.author ? `<p>${esc(b.author)}</p>` : ''}
+<p>${esc(b.intro)}</p>
 <p>이 책의 어떤 점이 좋았나요? 좋아한 점에 따라 다음 책이 달라져요.</p>
 <a class="start btn-primary" href="../../?book=${encodeURIComponent(b.id)}">이 책에서 지도 시작하기</a>
 ${groups.map(g => `<section><h2>${esc(joinWords(pickFocus(data, b.id, g.reasonId)) || data.reasons.find(r => r.id === g.reasonId).label)}</h2><ul>${recommend(data, {bookId: b.id, reasonId: g.reasonId}).items.map(c => `<li><a href="../../${esc(books.get(c.bookId).pagePath)}">${esc(books.get(c.bookId).title)}</a><br>${esc(c.why + evidence(c.exposure ?? books.get(c.bookId).exposure))}</li>`).join('')}</ul></section>`).join('\n')}${b.sourceUrl ? `\n<p><a href="${esc(b.sourceUrl)}">${esc(b.source)}에서 이 책 보기</a></p>` : ''}`,
@@ -79,10 +80,11 @@ writeFileSync('dist/about/index.html', page({
 <li>세 권이 모두 같은 장르가 되지 않게, 잘 맞는 다른 장르의 책을 한 권 이상 섞어요.</li>
 <li>비슷하게 잘 맞는 책끼리는 AI 답변에 덜 나온 책을 앞에 놓아요. 잘 맞는 정도가 크게 다르면 순서를 바꾸지 않아요.</li>
 ${data.maxUnconfirmed ? '<li>너무 낯선 책만 나오지 않도록, 한 번에 보여 주는 세 권 중 두 권 이상은 AI 답변에 나온 적이 있는 책으로 골라요.</li>' : ''}</ul>
+<h2>추천 점수의 뜻</h2><p>고른 이유와 주제가 얼마나 맞는지에, AI가 덜 언급한 책의 가산점과 지금까지의 선택을 더해 100점으로 바꾼 값이에요. 책의 완성도나 인기를 매긴 점수가 아니고, 같은 책도 어디에서 이어졌는지에 따라 달라져요.</p>
 <h2>AI 언급 수의 뜻</h2>
 <p>GenRank.com이 매주 여러 AI에게 같은 질문을 하고 모은 답변에서 셌어요. 책과 갈래가 맞는 질문만 세고(예: 한국 단편, 로맨스, SF, 베스트셀러), 한 답변에 여러 번 나와도 한 번으로 셉니다.</p>
 <p>‘답변에 없음’은 이번에 모은 답변에 없었다는 뜻이에요. AI가 절대 추천하지 않는 책이라는 뜻은 아닙니다. 갈래가 다른 질문의 답변에 나온 책은 그 사실을 함께 적어요. 제목이 겹치거나 답변이 적으면 ‘판단 보류’로 표시해요.</p>
-<h2>한계</h2><p>미리 정리한 책 안에서만 추천하므로 최근 책이나 덜 알려진 책은 없을 수 있어요. 추천 이유는 겹치는 주제어로 자동으로 만든 문장이에요.</p>
+<h2>한계</h2><p>미리 정리한 책 안에서만 추천하므로 최근 책이나 덜 알려진 책은 없을 수 있어요. 추천 이유는 겹치는 주제어로 자동으로 만든 문장이고, 책 소개는 AI(Claude)가 쓴 초안이라 틀린 곳이 있을 수 있어요.</p>
 <h2>데이터 출처</h2><ul>
 <li><a href="${esc(data.genrankUrl)}">GenRank.com</a>${data.weekStart ? `, ${esc(data.weekStart)} 주` : ' (연결 전)'}</li>
 <li><a href="https://ko.wikipedia.org/">한국어 위키백과</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>. 책 분류와 문서 주소를 참고했고, 각 책의 문서는 책 페이지에 연결했어요.</li></ul>

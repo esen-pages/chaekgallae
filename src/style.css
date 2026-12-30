@@ -894,15 +894,23 @@ a:hover {
   flex-shrink: 0;
 }
 
-.node-mention-hint {
-  font-size: 0.75rem;
-  color: var(--ink-muted);
+.node-score {
+  margin-left: auto;
+  font-size: 0.8125rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
+  color: var(--ink-primary);
   white-space: nowrap;
 }
 
-.book-node.is-root .node-meta-row,
-.book-node.is-root .node-mention-hint {
+.panel-score {
+  margin: 6px 0 0;
+  font-size: 0.875rem;
+  color: var(--ink-secondary);
+}
+
+
+.book-node.is-root .node-meta-row {
   color: rgba(255, 255, 255, 0.8);
 }
 

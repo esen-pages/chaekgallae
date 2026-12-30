@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {displayTitle, isBook, readTable, shelfOf, titleKeys} from '../scripts/lib/books.mjs';
 import {buildExposure, isRelated} from '../scripts/lib/exposure.mjs';
 import {TIE, fitness, order, splitThemes} from '../scripts/lib/rank.mjs';
-import {getReasons, recommend, searchBooks} from '../src/adapter.mjs';
+import {getReasons, points, recommend, searchBooks} from '../src/adapter.mjs';
 
 const fixture = f => JSON.parse(readFileSync(new URL('./fixtures/' + f, import.meta.url)));
 const demian = {title: '데미안', en: 'Demian', tags: ['1919년 소설', '독일 소설', '성장소설', '철학 소설', '헤르만 헤세의 소설'], intro: '소설'};
@@ -138,4 +138,10 @@ test('세 권이 모두 같은 장르가 되지 않게 섞고, 없으면 같은 
   assert.equal(pick(['가'])[0].exposure, e);
   assert.equal(shelfOf({genres: ['한국'], reasons: {love: 3}, fiction: true}), '일반 소설');
   assert.equal(shelfOf({genres: ['비소설', '투자', '자기계발'], reasons: {}, fiction: false}), '경제·경영');
+});
+
+test('점수는 100점으로 바꾸고, 모든 책에 짧은 소개가 있다', () => {
+  assert.deepEqual([0, 1.5, 3, 3.4].map(points), [0, 50, 100, 100]);
+  const data = JSON.parse(readFileSync(new URL('../src/catalog.json', import.meta.url)));
+  for (const b of data.books) assert(b.intro?.length >= 15 && b.intro.length <= 70, b.title);
 });
