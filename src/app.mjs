@@ -5,7 +5,7 @@ import {curve, layout, slotsOf} from './layout.mjs';
 import * as store from './store.mjs';
 
 const $ = id => document.getElementById(id);
-const MIN_ZOOM = 0.35, MAX_ZOOM = 1.6, MAX_UNDO = 30;
+const MIN_ZOOM = 0.35, MAX_ZOOM = 1.6, MAX_UNDO = 30, NOTE_GAP = 4;
 const still = matchMedia('(prefers-reduced-motion: reduce)'), narrow = matchMedia('(max-width: 767px)');
 
 let data, books = new Map(), {map, liked, notes} = store.empty();
@@ -216,26 +216,65 @@ function bookCard(id) {
   if (favorite) row.append(heart(true, 'node-like-mark'));
   else if (!data.isMock) row.append(el('span', 'node-mention-hint', exposureOf(n).short));
   e.append(el('div', 'node-title', n.title), el('div', 'node-author', n.author), row);
-  if (n.chosen) {
-    const note = notes[n.bookId];
-    e.append(el('div', 'node-note' + (note ? '' : ' is-empty'), note ?? '한 줄 감상 남기기', () => setTimeout(() => $('note-input')?.focus())));
-  }
   e.setAttribute('aria-label', [n.title, n.author, statusText(id), favorite && '관심 도서', notes[n.bookId] && `감상: ${notes[n.bookId]}`].filter(Boolean).join(', '));
   return e;
 }
+/** 고른 책 카드 바로 아래에 붙는 한 줄 감상 칸. 쓰는 대로 저장한다. */
+function noteBox(id) {
+  const n = map.nodes[id], e = el('textarea', 'node-note' + (id === store.ROOT ? ' is-root-note' : ''));
+  Object.assign(e, {rows: 1, maxLength: store.NOTE_MAX, value: notes[n.bookId] ?? '', placeholder: '한 줄 감상 남기기', enterKeyHint: 'done', spellcheck: false, title: '이 기기에만 저장돼요'});
+  e.setAttribute('aria-label', `${n.title} 한 줄 감상, ${store.NOTE_MAX}자까지`);
+  e.style.setProperty('--node-accent', id === store.ROOT ? 'var(--accent)' : color(map.branches[n.branch].reasonId));
+  e.addEventListener('input', () => { grow(e); notes = store.setNote(notes, n.bookId, e.value); persist(); });
+  e.addEventListener('change', () => {
+    e.value = notes[n.bookId] ?? '';
+    toast(e.value ? '감상을 저장했어요. 이 기기에만 남아요.' : '감상을 지웠어요.');
+    setTimeout(placeMap, 200); // 바로 옮기면 지금 누르고 있는 다른 카드를 놓친다
+  });
+  // 글을 쓰는 동안에는 지도 단축키가 움직이지 않게 한다.
+  e.addEventListener('keydown', k => {
+    if (k.key === 'Tab') return;
+    k.stopPropagation();
+    if (k.key === 'Enter' || k.key === 'Escape') { k.preventDefault(); e.blur(); }
+  });
+  e.addEventListener('focus', () => { if (narrow.matches || camera.zoom < 0.8) focusOn(id); });
+  return e;
+}
+const grow = e => { e.style.height = 'auto'; e.style.height = e.scrollHeight + 2 + 'px'; };
+
+let cards = new Map(), noteBoxes = new Map();
 function renderMap() {
   if (!map) return;
-  const layer = $('map-nodes-layer'), edges = $('map-edges-svg'), cards = new Map(), focused = document.activeElement?.dataset?.key;
-  const add = (key, e) => { e.dataset.key = key; cards.set(key, e); };
+  const layer = $('map-nodes-layer'), focused = document.activeElement?.dataset?.key;
+  cards = new Map(); noteBoxes = new Map();
   const visit = id => {
-    add(id, bookCard(id));
+    const card = bookCard(id);
+    card.dataset.key = id;
+    cards.set(id, card);
+    if (map.nodes[id].chosen) noteBoxes.set(id, noteBox(id));
     for (const b of store.branchesOf(map, id)) for (const s of slotsOf(b)) visit(s.id);
   };
   visit(store.ROOT);
-  layer.replaceChildren(...cards.values());
-  placed = layout(map, key => ({w: cards.get(key).offsetWidth, h: cards.get(key).offsetHeight}));
+  layer.replaceChildren(...[...cards].flatMap(([id, card]) => noteBoxes.has(id) ? [card, noteBoxes.get(id)] : [card]));
+  placeMap();
+  if (focused) (cards.get(focused) ?? $('map-viewport')).focus({preventScroll: true});
+}
+
+/** 카드와 감상 칸을 한 덩어리로 보고 자리를 잡은 뒤 가지를 그린다. */
+function placeMap() {
+  if (!map || $('map-view').classList.contains('hidden')) return;
+  const layer = $('map-nodes-layer'), edges = $('map-edges-svg');
+  for (const e of noteBoxes.values()) grow(e);
+  const noteSpace = key => noteBoxes.has(key) ? noteBoxes.get(key).offsetHeight + NOTE_GAP : 0;
+  placed = layout(map, key => ({w: cards.get(key).offsetWidth, h: cards.get(key).offsetHeight + noteSpace(key)}));
   const put = (e, x, y) => { e.style.left = x + 'px'; e.style.top = y + 'px'; };
-  put(cards.get(store.ROOT), 0, 0);
+  const putBook = (key, x, y) => {
+    const card = cards.get(key), space = noteSpace(key);
+    put(card, x, y - space / 2);
+    if (space) put(noteBoxes.get(key), x, y + (card.offsetHeight - space) / 2 + NOTE_GAP);
+  };
+  putBook(store.ROOT, 0, 0);
+  for (const e of layer.querySelectorAll('.branch-label')) e.remove();
   edges.replaceChildren();
 
   for (const b of Object.values(placed.branches)) {
@@ -245,7 +284,7 @@ function renderMap() {
     draw('path', {d: ribbon(b.pX, b.pY, b.jX, b.jY, b.dir, w1, w2), class: 'edge-trunk' + grow});
     draw('circle', {cx: b.jX, cy: b.jY, r: w2 / 2 + 0.6, class: grow});
     for (const s of b.slots) {
-      put(cards.get(s.key), s.x, s.y);
+      putBook(s.key, s.x, s.y);
       const status = store.status(map, s.id);
       const [from, to] = {unchosen: [Math.max(3.6, w2 * 0.68), 1.5], read: [Math.max(5.8, w2), 2.6], new: [Math.max(4.4, w2 * 0.86), 1.9]}[status];
       draw('path', {d: ribbon(b.jX, b.jY, side ? s.x - sign * s.w / 2 : s.x, side ? s.y : s.y - sign * s.h / 2, b.dir, from, to),
@@ -256,7 +295,6 @@ function renderMap() {
     name.style.color = color(b.reasonId); name.style.backgroundColor = soft(b.reasonId);
     layer.append(name);
   }
-  if (focused) (cards.get(focused) ?? $('map-viewport')).focus({preventScroll: true});
 }
 
 /* --- 보는 위치 --- */
@@ -340,30 +378,6 @@ function whySection(n) {
   section.append(line, el('p', 'panel-why', n.why));
   return section;
 }
-function noteSection(n) {
-  const section = el('form', 'panel-note'), label = el('label', 'panel-section-label', '한 줄 감상'), row = el('div', 'panel-note-row'), input = el('input'), count = el('span', 'panel-note-count');
-  input.id = label.htmlFor = 'note-input';
-  Object.assign(input, {type: 'text', maxLength: store.NOTE_MAX, value: notes[n.bookId] ?? '', placeholder: '읽고 난 느낌을 짧게 적어 보세요', autocomplete: 'off', enterKeyHint: 'done'});
-  const tally = () => { count.textContent = `${input.value.length}/${store.NOTE_MAX}`; };
-  const keep = () => {
-    const next = store.setNote(notes, n.bookId, input.value);
-    if (next[n.bookId] === notes[n.bookId]) return;
-    notes = next;
-    persist();
-    renderMap();
-    toast(notes[n.bookId] ? '감상을 저장했어요.' : '감상을 지웠어요.');
-  };
-  input.addEventListener('input', tally);
-  input.addEventListener('change', keep); // 저장을 누르지 않고 다른 곳을 눌러도 남긴다
-  section.addEventListener('submit', e => { e.preventDefault(); keep(); });
-  const save = el('button', 'btn-secondary', '저장');
-  save.type = 'submit';
-  row.append(input, save);
-  label.append(count);
-  section.append(label, row, el('p', 'panel-note-hint', '이 기기에만 저장되고 다른 사람에게는 보이지 않아요.'));
-  tally();
-  return section;
-}
 function link(text, href, outside = true) {
   const a = el('a', 'genrank-link', text);
   a.href = href;
@@ -394,7 +408,7 @@ function openPanel(id) {
   $('evidence-status').style.color = !root && n.chosen ? color(map.branches[n.branch].reasonId) : 'var(--ink-muted)';
   $('evidence-title').textContent = n.title;
   $('evidence-author').textContent = n.author;
-  $('evidence-body').replaceChildren(...[n.chosen && reasonSection(id), n.chosen && noteSection(n), !root && whySection(n), evidenceSection(n), aboutSection(n)].filter(Boolean));
+  $('evidence-body').replaceChildren(...[n.chosen && reasonSection(id), !root && whySection(n), evidenceSection(n), aboutSection(n)].filter(Boolean));
   $('evidence-body').scrollTop = 0;
 
   const row = el('div', 'panel-action-row'), on = store.isLiked(liked, n.bookId);
@@ -493,6 +507,7 @@ function bindCanvas() {
   const local = (x, y) => { const r = v.getBoundingClientRect(); return [x - r.left, y - r.top]; };
   v.addEventListener('pointerdown', e => {
     if (!points.size) moved = 0;
+    if (e.target === document.activeElement && e.target.matches('.node-note')) return; // 쓰던 글을 끌어서 고를 수 있게
     points.set(e.pointerId, e); gap = 0;
   });
   v.addEventListener('pointermove', e => {
@@ -517,7 +532,7 @@ function bindCanvas() {
   });
   for (const type of ['pointerup', 'pointercancel']) v.addEventListener(type, e => { points.delete(e.pointerId); gap = 0; if (!points.size) v.classList.remove('is-panning'); });
   v.addEventListener('click', e => {
-    if (moved >= 6 && e.detail) { e.stopPropagation(); e.preventDefault(); } else if (!e.target.closest('button') && selected) closePanel();
+    if (moved >= 6 && e.detail) { e.stopPropagation(); e.preventDefault(); } else if (!e.target.closest('button, .node-note') && selected) closePanel();
   }, true);
   v.addEventListener('wheel', e => { e.preventDefault(); zoomAt(...local(e.clientX, e.clientY), Math.exp(-Math.max(-50, Math.min(50, e.deltaY)) / 400)); }, {passive: false});
   v.addEventListener('keydown', e => {
@@ -572,7 +587,8 @@ function bind() {
     if (e.key !== 'Escape') return;
     if (modal === $('library-drawer')) closeLibrary(); else if (modal) closeModal(modal.id); else if (selected) closePanel();
   });
-  addEventListener('resize', () => { if (map && !$('map-view').classList.contains('hidden')) selected ? focusOn(selected, null, false) : fitAll(false); });
+  addEventListener('resize', () => { if (document.activeElement?.matches('.node-note')) return; // 휴대폰 자판이 올라온 것
+    if (map && !$('map-view').classList.contains('hidden')) selected ? focusOn(selected, null, false) : fitAll(false); });
   bindCanvas();
 }
 

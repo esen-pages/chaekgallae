@@ -825,68 +825,52 @@ a:hover {
 }
 
 .node-note {
-  margin-top: 6px;
-  padding-top: 7px;
-  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
-  font-size: 0.78125rem;
-  font-weight: 500;
-  line-height: 1.4;
-  color: var(--ink-secondary);
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-}
-
-.node-note.is-empty {
-  color: var(--ink-muted);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.is-root .node-note,
-.is-root .node-note.is-empty {
-  color: var(--ink-inverse);
-}
-
-.panel-note .panel-section-label {
-  display: flex;
-  justify-content: space-between;
-}
-
-.panel-note-count {
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
-.panel-note-row {
-  display: flex;
-  gap: 8px;
-}
-
-.panel-note-row input {
-  flex: 1;
-  min-width: 0;
-  min-height: 44px;
-  padding: 0 12px;
+  position: absolute;
+  transform: translateX(-50%); /* 글이 길어지면 아래로만 늘어난다 */
+  width: 192px;
+  min-height: 38px;
+  padding: 9px 12px;
+  z-index: 4;
+  display: block;
+  resize: none;
+  overflow: hidden;
   font: inherit;
-  font-size: 1rem; /* 이보다 작으면 아이폰이 화면을 확대한다 */
+  font-size: 0.8125rem;
+  line-height: 1.4;
   color: var(--ink-primary);
   background: var(--surface);
-  border: 1px solid var(--border-strong);
+  border: 1px solid color-mix(in srgb, var(--node-accent) 45%, #ffffff);
   border-radius: var(--radius-sm);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
-.panel-note-row button {
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: var(--radius-sm);
-  font-weight: 600;
-  flex-shrink: 0;
+.node-note.is-root-note {
+  width: 222px;
 }
 
-.panel-note-hint {
-  margin: 6px 0 0;
-  font-size: 0.8125rem;
+.node-note::placeholder {
   color: var(--ink-muted);
+  opacity: 1;
+}
+
+.node-note:hover {
+  border-color: var(--node-accent);
+}
+
+.node-note:focus {
+  z-index: 8;
+  border-color: var(--node-accent);
+  outline: 2px solid var(--node-accent);
+  outline-offset: 1px;
+}
+
+@media (max-width: 767px) {
+  .node-note {
+    font-size: 1rem; /* 이보다 작으면 아이폰이 화면을 확대한다 */
+  }
 }
 
 .library-item-note {
