@@ -1,0 +1,295 @@
+{
+  "schemaVersion": 1,
+  "isMock": true,
+  "revision": "mock-01",
+  "weekStart": "2026-12-27",
+  "genrankUrl": "https://www.genrank.com/ko-kr/c/content-books",
+  "exampleBookIds": [
+    "demian",
+    "prince"
+  ],
+  "books": [
+    {
+      "id": "demian",
+      "title": "데미안",
+      "author": "헤르만 헤세",
+      "coverUrl": null,
+      "pagePath": "books/demian/",
+      "source": "화면 개발용 예시",
+      "sourceUrl": null
+    },
+    {
+      "id": "wheel",
+      "title": "수레바퀴 아래서",
+      "author": "헤르만 헤세",
+      "coverUrl": null,
+      "pagePath": "books/wheel/",
+      "source": "화면 개발용 예시",
+      "sourceUrl": null
+    },
+    {
+      "id": "siddhartha",
+      "title": "싯다르타",
+      "author": "헤르만 헤세",
+      "coverUrl": null,
+      "pagePath": "books/siddhartha/",
+      "source": "화면 개발용 예시",
+      "sourceUrl": null
+    },
+    {
+      "id": "prince",
+      "title": "어린 왕자",
+      "author": "앙투안 드 생텍쥐페리",
+      "coverUrl": null,
+      "pagePath": "books/prince/",
+      "source": "화면 개발용 예시",
+      "sourceUrl": null
+    },
+    {
+      "id": "gulliver",
+      "title": "걸리버 여행기",
+      "author": "조너선 스위프트",
+      "coverUrl": null,
+      "pagePath": "books/gulliver/",
+      "source": "화면 개발용 예시",
+      "sourceUrl": null
+    },
+    {
+      "id": "alice",
+      "title": "이상한 나라의 앨리스",
+      "author": "루이스 캐럴",
+      "coverUrl": null,
+      "pagePath": "books/alice/",
+      "source": "화면 개발용 예시",
+      "sourceUrl": null
+    }
+  ],
+  "reasons": [
+    {
+      "id": "self",
+      "label": "자아 탐색"
+    },
+    {
+      "id": "world",
+      "label": "낯선 세계"
+    }
+  ],
+  "groups": [
+    {
+      "bookId": "demian",
+      "reasonId": "self",
+      "candidates": [
+        {
+          "bookId": "wheel",
+          "why": "주변의 기대와 자기 목소리 사이에서 고민하는 소년을 따라가요.",
+          "fit": "high",
+          "difficulty": "similar",
+          "exposure": {
+            "status": "unobserved",
+            "mentions": 0,
+            "responses": 36,
+            "cause": null,
+            "scope": "소설 관련 질문 (예시)"
+          }
+        },
+        {
+          "bookId": "siddhartha",
+          "why": "자신의 길을 찾는 여정을 수행자의 시선으로 이어 가요.",
+          "fit": "high",
+          "difficulty": null,
+          "exposure": {
+            "status": "pending",
+            "mentions": null,
+            "responses": 36,
+            "cause": "ambiguous_title",
+            "scope": "소설 관련 질문 (예시)"
+          }
+        },
+        {
+          "bookId": "prince",
+          "why": "타인과의 만남을 통해 소중한 것을 발견해요.",
+          "fit": "medium",
+          "difficulty": null,
+          "exposure": {
+            "status": "measured",
+            "mentions": 12,
+            "responses": 36,
+            "cause": null,
+            "scope": "소설 관련 질문 (예시)"
+          }
+        },
+        {
+          "bookId": "alice",
+          "why": "낯선 규칙 속에서 자신이 누구인지 묻는 주인공을 만나요.",
+          "fit": "medium",
+          "difficulty": null,
+          "exposure": {
+            "status": "measured",
+            "mentions": 4,
+            "responses": 36,
+            "cause": null,
+            "scope": "소설 관련 질문 (예시)"
+          }
+        }
+      ]
+    },
+    {
+      "bookId": "wheel",
+      "reasonId": "self",
+      "candidates": [
+        {
+          "bookId": "siddhartha",
+          "why": "정해진 길을 벗어나 스스로 답을 찾는 인물을 만나요.",
+          "fit": "high",
+          "difficulty": "similar",
+          "exposure": {
+            "status": "pending",
+            "mentions": null,
+            "responses": 36,
+            "cause": "ambiguous_title",
+            "scope": "소설 관련 질문 (예시)"
+          }
+        },
+        {
+          "bookId": "demian",
+          "why": "학교 밖에서 자신만의 가치관을 찾아가는 소년을 만나요.",
+          "fit": "high",
+          "difficulty": null,
+          "exposure": {
+            "status": "measured",
+            "mentions": 2,
+            "responses": 36,
+            "cause": null,
+            "scope": "소설 관련 질문 (예시)"
+          }
+        }
+      ]
+    },
+    {
+      "bookId": "siddhartha",
+      "reasonId": "self",
+      "candidates": [
+        {
+          "bookId": "demian",
+          "why": "자신의 내면을 들여다보며 성장하는 과정을 따라가요.",
+          "fit": "high",
+          "difficulty": "similar",
+          "exposure": {
+            "status": "measured",
+            "mentions": 2,
+            "responses": 36,
+            "cause": null,
+            "scope": "소설 관련 질문 (예시)"
+          }
+        }
+      ]
+    },
+    {
+      "bookId": "prince",
+      "reasonId": "world",
+      "candidates": [
+        {
+          "bookId": "alice",
+          "why": "낯선 세계에서 익숙한 생각을 돌아봐요.",
+          "fit": "high",
+          "difficulty": "similar",
+          "exposure": {
+            "status": "measured",
+            "mentions": 4,
+            "responses": 36,
+            "cause": null,
+            "scope": "소설 관련 질문 (예시)"
+          }
+        },
+        {
+          "bookId": "gulliver",
+          "why": "다른 사회의 규칙을 통해 우리 세계의 관습을 되짚어요.",
+          "fit": "high",
+          "difficulty": null,
+          "exposure": {
+            "status": "pending",
+            "mentions": null,
+            "responses": 3,
+            "cause": "insufficient_sample",
+            "scope": "소설 관련 질문 (예시)"
+          }
+        }
+      ]
+    },
+    {
+      "bookId": "gulliver",
+      "reasonId": "world",
+      "candidates": [
+        {
+          "bookId": "alice",
+          "why": "몸의 크기가 달라질 때 세상이 어떻게 보이는지 살펴봐요.",
+          "fit": "high",
+          "difficulty": "similar",
+          "exposure": {
+            "status": "measured",
+            "mentions": 4,
+            "responses": 36,
+            "cause": null,
+            "scope": "소설 관련 질문 (예시)"
+          }
+        }
+      ]
+    },
+    {
+      "bookId": "alice",
+      "reasonId": "world",
+      "candidates": [
+        {
+          "bookId": "prince",
+          "why": "낯선 여행지의 만남을 따라가며 어른의 세계를 다시 봐요.",
+          "fit": "high",
+          "difficulty": "similar",
+          "exposure": {
+            "status": "measured",
+            "mentions": 12,
+            "responses": 36,
+            "cause": null,
+            "scope": "소설 관련 질문 (예시)"
+          }
+        }
+      ]
+    },
+    {
+      "bookId": "demian",
+      "reasonId": "world",
+      "candidates": [
+        {
+          "bookId": "gulliver",
+          "why": "낯선 사회와 마주하며 익숙한 가치관을 의심해요.",
+          "fit": "high",
+          "difficulty": "similar",
+          "exposure": {
+            "status": "pending",
+            "mentions": null,
+            "responses": 3,
+            "cause": "insufficient_sample",
+            "scope": "소설 관련 질문 (예시)"
+          }
+        },
+        {
+          "bookId": "prince",
+          "why": "다양한 행성에서 만난 사람들을 통해 삶의 기준을 돌아봐요.",
+          "fit": "high",
+          "difficulty": null,
+          "exposure": {
+            "status": "measured",
+            "mentions": 12,
+            "responses": 36,
+            "cause": null,
+            "scope": "소설 관련 질문 (예시)"
+          }
+        }
+      ]
+    },
+    {
+      "bookId": "wheel",
+      "reasonId": "world",
+      "candidates": []
+    }
+  ]
+}
