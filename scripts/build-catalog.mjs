@@ -1,7 +1,7 @@
 // 책 표, 위키백과 정보, GenRank 자료를 합쳐 화면이 읽을 src/catalog.json을 만든다.
 // GenRank 원본 응답은 결과에 넣지 않는다.
 import {existsSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
-import {displayTitle, readTable} from './lib/books.mjs';
+import {displayTitle, readTable, shelfOf} from './lib/books.mjs';
 import {buildExposure} from './lib/exposure.mjs';
 import {HIGH_FIT, fitness, order, splitThemes} from './lib/rank.mjs';
 import {joinWords, josa} from '../src/words.mjs';
@@ -44,10 +44,10 @@ function why(from, to, shared, label, i) {
 for (const b of books) for (const {id: reasonId, label} of reasons) {
   if (!b.reasons[reasonId]) continue;
   const focus = splitThemes(b, reasons)[reasonId];
-  const candidates = order(books.filter(c => c !== b).map(c => ({id: c.id, author: c.author, exposure: c.exposure, ...measure(b, c, reasonId, focus)})));
+  const candidates = order(books.filter(c => c !== b).map(c => ({id: c.id, author: c.author, genre: shelfOf(c), exposure: c.exposure, ...measure(b, c, reasonId, focus)})));
   if (candidates.length < 3) throw new Error(`후보 부족: ${b.name} / ${label}`);
   groups.push({bookId: b.id, reasonId, focus, candidates: candidates.map((c, i) => ({
-    bookId: c.id, why: why(b, books.find(x => x.id === c.id), [...c.shared].sort((x, y) => focus.includes(y) - focus.includes(x)), label, i), fit: c.fit >= HIGH_FIT ? 'high' : 'medium', difficulty: null, exposure: c.exposure}))});
+    bookId: c.id, why: why(b, books.find(x => x.id === c.id), [...c.shared].sort((x, y) => focus.includes(y) - focus.includes(x)), label, i), fit: c.fit >= HIGH_FIT ? 'high' : 'medium', difficulty: null, score: Number(c.score.toFixed(3))}))});
 }
 
 const catalog = {
@@ -55,7 +55,7 @@ const catalog = {
   genrankUrl: 'https://www.genrank.com/ko-kr/c/content-books',
   ...(gen && {maxUnconfirmed: 1}),
   exampleBookIds: EXAMPLES.flatMap(t => books.find(b => b.name === t)?.id ?? []),
-  books: books.map(b => ({id: b.id, title: b.name, author: b.author, coverUrl: null, pagePath: `book/${b.id}/`, source: b.url ? '한국어 위키백과' : null, sourceUrl: b.url, kind: b.fiction ? 'fiction' : 'nonfiction',
+  books: books.map(b => ({id: b.id, title: b.name, author: b.author, coverUrl: null, pagePath: `book/${b.id}/`, source: b.url ? '한국어 위키백과' : null, sourceUrl: b.url, kind: b.fiction ? 'fiction' : 'nonfiction', genre: shelfOf(b),
     themes: b.themes, exposure: b.exposure})),
   reasons: reasons.map(({id, label}) => ({id, label})), groups,
 };

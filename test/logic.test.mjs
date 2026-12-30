@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {displayTitle, isBook, readTable, titleKeys} from '../scripts/lib/books.mjs';
+import {displayTitle, isBook, readTable, shelfOf, titleKeys} from '../scripts/lib/books.mjs';
 import {buildExposure, isRelated} from '../scripts/lib/exposure.mjs';
 import {TIE, fitness, order, splitThemes} from '../scripts/lib/rank.mjs';
 import {getReasons, recommend, searchBooks} from '../src/adapter.mjs';
@@ -110,4 +110,32 @@ test('배포할 자료는 어느 책에서 골라도 끊기지 않는다', () =>
     assert(reasons.length, b.title);
     for (const r of reasons) assert(recommend(data, {bookId: b.id, reasonId: r.id}).items.length === 3, b.title + r.label);
   }
+});
+
+test('지금까지 좋아한 주제가 다음 추천을 조금만 바꾼다', () => {
+  const e = {status: 'measured', mentions: 1, responses: 20};
+  const b = (id, ...themes) => ({id, title: id, author: id, themes});
+  const c = (bookId, score) => ({bookId, why: '이유.', score, exposure: e});
+  const data = {books: [b('지금', '자아'), b('전쟁책', '전쟁', '연대'), b('바다책', '바다'), b('옛책', '전쟁', '연대'), b('딴책', '바다')],
+    groups: [{bookId: '지금', reasonId: 'self', candidates: [c('바다책', 1.5), c('전쟁책', 1.4)]}]};
+  const ids = (history, d = data) => recommend(d, {bookId: '지금', reasonId: 'self', history}).items.map(i => i.bookId);
+  assert.deepEqual(ids([]), ['바다책', '전쟁책']);
+  const war = [{bookId: '옛책', focus: ['전쟁']}];
+  assert.deepEqual(ids(war), ['전쟁책', '바다책']);
+  assert.deepEqual(ids([{bookId: '딴책', focus: ['바다']}]), ['바다책', '전쟁책']);
+  assert.match(recommend(data, {bookId: '지금', reasonId: 'self', history: war}).items[0].why, /‘전쟁’도 앞서 좋아한 주제/);
+  const gap = {...data, groups: [{...data.groups[0], candidates: [c('바다책', 1.8), c('전쟁책', 1.4)]}]};
+  assert.deepEqual(ids(war, gap), ['바다책', '전쟁책'], '훨씬 잘 맞는 책은 그대로 앞선다');
+  assert.equal(data.groups[0].candidates[1].score, 1.4, '원본 자료는 바뀌지 않는다');
+});
+
+test('세 권이 모두 같은 장르가 되지 않게 섞고, 없으면 같은 장르로 채운다', () => {
+  const e = {status: 'measured', mentions: 1, responses: 20}, b = (id, genre) => ({id, title: id, author: id, genre, themes: [], exposure: e});
+  const books = [b('시작', 'SF'), b('가', 'SF'), b('나', 'SF'), b('다', 'SF'), b('라', '과학')];
+  const pick = ids => recommend({books, groups: [{bookId: '시작', reasonId: 'x', candidates: ids.map(bookId => ({bookId}))}]}, {bookId: '시작', reasonId: 'x'}).items;
+  assert.deepEqual(pick(['가', '나', '다', '라']).map(i => i.bookId), ['가', '나', '라']);
+  assert.deepEqual(pick(['가', '나', '다']).map(i => i.bookId), ['가', '나', '다']);
+  assert.equal(pick(['가'])[0].exposure, e);
+  assert.equal(shelfOf({genres: ['한국'], reasons: {love: 3}, fiction: true}), '일반 소설');
+  assert.equal(shelfOf({genres: ['비소설', '투자', '자기계발'], reasons: {}, fiction: false}), '경제·경영');
 });

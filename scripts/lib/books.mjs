@@ -44,6 +44,20 @@ function genresOf(themes, reasons) {
   ].filter(Boolean);
 }
 
+const SHELF = {투자: '경제·경영', 경제: '경제·경영', 경영: '경제·경영', 자기계발: '자기계발·심리', 심리: '자기계발·심리', 과학: '과학', 역사책: '역사',
+  회고록: '에세이·전기', 전기: '에세이·전기', 에세이: '에세이·전기', 인문: '인문·사회'};
+
+/** 세 권의 장르를 섞을 때 쓰는 대표 장르 하나. 비소설은 표에 먼저 적은 갈래를 따른다. */
+export function shelfOf({genres, reasons, fiction}) {
+  if (!fiction) return genres.map(g => SHELF[g]).find(Boolean) ?? '인문·사회';
+  if (genres.includes('어린이')) return '어린이·청소년 소설';
+  if (genres.includes('과학 소설') || genres.includes('판타지')) return 'SF·판타지';
+  if (reasons.mystery === 3) return '추리·미스터리';
+  if (reasons.love === 3 && genres.includes('로맨스')) return '로맨스';
+  if (reasons.history === 3) return '역사 소설';
+  return '일반 소설';
+}
+
 /** data/books.psv: 책마다 주제어와 이유별 강도를 적은 표. */
 export function readTable(text = readFileSync('data/books.psv', 'utf8')) {
   return text.split('\n').filter(l => l && !l.startsWith('#')).map(l => {

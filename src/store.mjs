@@ -28,6 +28,10 @@ export function status(map, id) {
 /** 지도에서 이미 이름표로 쓴 주제. */
 export const usedThemes = map => new Set(Object.values(map.branches).flatMap(b => b.focus ?? []));
 
+/** 추천에 반영할 선택: 시작 책을 포함해 고른 책과, 그 책에서 좋았다고 고른 주제. */
+export const choices = map => Object.values(map.nodes).filter(n => n.chosen)
+  .map(n => ({bookId: n.bookId, focus: branchesOf(map, n.id).flatMap(b => b.focus ?? [])}));
+
 /** 읽은 순서대로, 그 책을 고른 이유. */
 export const history = map => Object.values(map.nodes).filter(n => n.chosen && n.branch)
   .map(n => ({bookId: n.bookId, reasonId: map.branches[n.branch].reasonId}));

@@ -25,7 +25,42 @@ export function pickFocus(data, bookId, reasonId, used = new Set()) {
   return [...focus.filter(t => !used.has(t)), ...focus.filter(t => used.has(t))].slice(0, 2);
 }
 
-// 사전 계산된 순서를 유지한다. maxUnconfirmed가 있으면 AI 언급이 확인되지 않은 책의 수를 제한한다.
+export const LIKED = 0.3; // 지금까지 좋아한 주제가 더할 수 있는 최대 점수. 방금 고른 이유보다 앞서지 않게 작게 둔다.
+
+/** 최근 두 권과 작가가 겹치지 않게 하나씩 고른다. */
+export function spread(list, author, keep = list.length) {
+  const left = [...list], out = [];
+  while (left.length && out.length < keep) {
+    const recent = out.slice(-2).map(author).filter(Boolean), i = left.findIndex(c => !recent.includes(author(c)));
+    out.push(left.splice(i < 0 ? 0 : i, 1)[0]);
+  }
+  return out;
+}
+
+/** 고른 책의 주제는 1, 좋았다고 직접 고른 주제는 2씩 쌓는다. 지금 책은 이미 점수에 들어 있어 뺀다. */
+function likedThemes(data, history, bookId) {
+  const liked = new Map(), add = (t, n) => liked.set(t, (liked.get(t) ?? 0) + n);
+  for (const h of history) {
+    if (h.bookId !== bookId) for (const t of data.books.find(b => b.id === h.bookId)?.themes ?? []) add(t, 1);
+    for (const t of h.focus ?? []) add(t, 2);
+  }
+  return liked;
+}
+
+/** 후보마다 좋아한 주제와 겹치는 만큼 점수를 더해 다시 줄 세운다. 기록이 없거나 점수가 없는 자료면 그대로 둔다. */
+function personalize(data, candidates, history, bookId) {
+  const liked = likedThemes(data, history, bookId);
+  if (!liked.size || candidates.some(c => c.score === undefined)) return candidates;
+  const books = new Map(data.books.map(b => [b.id, b])), top = Math.max(3, ...liked.values()), here = books.get(bookId).themes;
+  const scored = candidates.map(c => {
+    const hits = books.get(c.bookId).themes.filter(t => liked.has(t)).sort((a, b) => liked.get(b) - liked.get(a));
+    const boost = LIKED * Math.min(1, hits.reduce((s, t) => s + liked.get(t) / top, 0) / 2), again = hits.find(t => !here.includes(t));
+    return {...c, score: c.score + boost, why: again ? `${c.why} ‘${again}’도 앞서 좋아한 주제예요.` : c.why};
+  }).sort((a, b) => b.score - a.score);
+  return spread(scored, c => books.get(c.bookId).author);
+}
+
+// 미리 계산한 점수에 지금까지의 선택을 더한다. maxUnconfirmed가 있으면 AI 언급이 확인되지 않은 책의 수를 제한한다.
 export function recommend(data, {bookId, reasonId, mapBookIds = [], history = []}) {
   const group = data.groups.find(g => g.bookId === bookId && g.reasonId === reasonId);
   if (!group) throw new Error('INVALID_SELECTION');
@@ -33,14 +68,20 @@ export function recommend(data, {bookId, reasonId, mapBookIds = [], history = []
   const items = [];
   const limit = data.maxUnconfirmed ?? Infinity;
   let unconfirmed = 0;
-  for (const c of group.candidates) {
+  // 뺄 책을 먼저 빼야 작가가 몰리지 않게 다시 세울 수 있다.
+  const candidates = personalize(data, group.candidates.filter(c => !excluded.has(c.bookId)), history, bookId);
+  // 먼저 장르를 섞어 고르고, 모자라면 같은 장르로 채운다.
+  for (const mix of [true, false]) for (const c of candidates) {
+    if (items.length === 3) break;
     if (excluded.has(c.bookId)) continue;
-    if (c.exposure.status !== 'measured' && !c.exposure.elsewhere && unconfirmed++ >= limit) continue;
     const book = data.books.find(b => b.id === c.bookId);
     if (!book) throw new Error('MISSING_BOOK');
-    items.push({...c, book});
+    if (mix && book.genre && items.length === 2 && items.every(i => i.book.genre === book.genre)) continue;
+    const exposure = c.exposure ?? book.exposure, unsure = exposure.status !== 'measured' && !exposure.elsewhere;
+    if (unsure && unconfirmed >= limit) continue;
+    if (unsure) unconfirmed++;
+    items.push({...c, exposure, book});
     excluded.add(c.bookId);
-    if (items.length === 3) break;
   }
   const emptyReason = items.length ? null : group.candidates.length ? 'all_on_map' : 'no_match';
   return {bookId, reasonId, revision:data.revision, isMock:data.isMock,

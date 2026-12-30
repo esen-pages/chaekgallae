@@ -45,6 +45,10 @@ test('이유 이름은 책마다 다르고, 이미 쓴 주제는 뒤로 미룬�
   assert.equal(joinWords(['인공지능', '과학과 윤리']), '인공지능, 과학과 윤리');
   const map = store.addBranch(store.start(book('demian')), store.ROOT, recommend(data, {bookId: 'demian', reasonId: 'self'}), ['자아']);
   assert(store.usedThemes(map).has('자아'));
+  assert.deepEqual(store.choices(map), [{bookId: 'demian', focus: ['자아']}]);
+  const more = pick(map, 'wheel');
+  assert.equal(store.choices(more).length, 2);
+  assert.equal(store.choices(store.unchoose(more, store.findBook(more, 'wheel').id)).length, 1, '선택을 취소하면 반영도 사라진다');
 });
 test('저장하고 다시 열면 고르지 않은 책까지 그대로다', () => {
   const box = new Map(), storage = {getItem: k => box.get(k) ?? null, setItem: (k, v) => box.set(k, v)};

@@ -186,8 +186,8 @@ function exposureOf(node) {
   const e = now ?? node.exposure, week = now ? data.weekStart : node.week;
   if (!e || e.status === 'pending') return {short: '판단 보류', week, detail: !e || data.isMock ? 'GenRank 자료를 아직 연결하지 않았어요.'
     : e.cause === 'ambiguous_title' ? '같은 제목의 다른 책과 구분하기 어려워요.' : '장르가 맞는 질문의 답변이 부족해요.'};
-  if (e.status === 'unobserved') return {short: '미관측', week, text: `이번 표본에서 미관측 (AI 답변 ${e.responses}개)`,
-    detail: `${e.scope}에서 셌어요.${e.elsewhere ? ' 다른 도서 질문의 답변에는 나왔어요.' : ''}`};
+  if (e.status === 'unobserved') return {short: '답변에 없음', week, text: `이번 AI 답변 ${e.responses}개에는 없던 책`,
+    detail: `${e.scope}에서 셌어요.${e.elsewhere ? ' 다른 도서 질문의 답변에는 나왔어요.' : ' AI가 아예 추천하지 않는다는 뜻은 아니에요.'}`};
   const rare = e.mentions / e.responses <= 0.1;
   return {short: `언급 ${e.mentions}/${e.responses}`, week, rare, before: `AI 답변 ${e.responses}개 중 `, strong: `${e.mentions}개에서${rare ? '만' : ''}`, after: ' 언급', detail: `${e.scope}에서 셌어요.`};
 }
@@ -304,7 +304,7 @@ function reveal(bookId) {
   setScreen('map');
   openBook(n.id);
 }
-const answer = (n, reasonId) => recommend(data, {bookId: n.bookId, reasonId, mapBookIds: store.bookIds(map), history: store.history(map)});
+const answer = (n, reasonId) => recommend(data, {bookId: n.bookId, reasonId, mapBookIds: store.bookIds(map), history: store.choices(map)});
 
 function reasonSection(id) {
   const n = map.nodes[id], section = el('section', 'panel-reason-section'), used = store.branchesOf(map, id).map(b => b.reasonId);
@@ -352,6 +352,7 @@ function evidenceSection(n) {
 function aboutSection(n) {
   const b = books.get(n.bookId), section = el('section');
   if (!b) { section.append(el('p', 'panel-intro', '이번 자료에서 빠진 책이라 추천받을 때의 정보만 보여 드려요.')); return section; }
+  if (b.genre) section.append(el('h3', 'panel-section-label', '장르'), el('p', 'panel-intro', b.genre));
   if (b.themes?.length) section.append(el('h3', 'panel-section-label', '이 책의 주제'), el('p', 'panel-intro', b.themes.join(', ')));
   if (b.sourceUrl) section.append(link(`${b.source}에서 보기 ↗`, b.sourceUrl));
   return section;
