@@ -94,7 +94,7 @@ function renderSearch() {
   show('search-clear-btn', input.value.length > 0);
   show('search-feedback', Boolean(query && data && !found.length));
   if (query && !found.length) $('search-feedback').replaceChildren(
-    el('strong', '', '아직 이 책에서 시작하는 지도가 없어요.'), el('div', '', '다른 제목으로 찾아보거나 아래 책으로 먼저 시작해 보세요.'));
+    el('strong', '', '아직 이 책에서 시작하는 지도가 없어요.'), el('div', '', '띄어쓰기는 달라도 괜찮아요. 다른 제목이나 저자 이름으로 찾아보세요.'));
   list.replaceChildren(...found.map((b, i) => {
     const e = el('button', 'search-option' + (i === option ? ' is-active' : ''), '', () => begin(b, e));
     e.id = 'search-opt-' + i;
@@ -122,9 +122,11 @@ function searchKey(e) {
   if (!input.value.trim()) return;
   const found = searchBooks(data, input.value);
   if (!found.length) { renderSearch(); return; }
+  const plain = s => s.normalize('NFKC').toLowerCase().replace(/\s/g, ''), same = found.filter(b => plain(b.title) === plain(input.value));
+  const exact = same.length === 1 ? same[0] : null; // 제목을 끝까지 적었으면 다시 고르게 하지 않는다
   if (e.key === 'ArrowDown') { option = (option + 1) % found.length; renderSearch(); }
   else if (e.key === 'ArrowUp') { option = option <= 0 ? found.length - 1 : option - 1; renderSearch(); }
-  else if (found[option] || found.length === 1) begin(found[option] ?? found[0], input);
+  else if (found[option] || exact || found.length === 1) begin(found[option] ?? exact ?? found[0], input);
   else {
     renderSearch();
     const hint = el('div', 'search-dropdown-hint', `여러 권이 검색되었어요(${found.length}권). 아래 목록에서 책을 골라 주세요.`);
@@ -558,7 +560,6 @@ async function boot() {
   try { data = await loadCatalog(); } catch { setScreen('error'); return; } finally { clearTimeout(slow); }
   books = new Map(data.books.map(b => [b.id, b]));
   try { ({map, liked} = store.load(localStorage)); } catch { /* 저장소를 막아 둔 브라우저 */ }
-  $('example-books-row').replaceChildren(...searchBooks(data, '').map(b => { const e = el('button', 'example-book-btn', b.title, () => begin(b, e)); return e; }));
   $('start-week').textContent = $('info-data-note').textContent = data.isMock ? '아직 GenRank 자료를 연결하지 않았어요.' : `${data.weekStart} 주 자료예요.`;
   if (map || liked.length) persist();
   setScreen('start');

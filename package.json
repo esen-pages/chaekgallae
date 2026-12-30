@@ -12,7 +12,7 @@
     "sync": "node --env-file=.env scripts/sync-genrank.mjs",
     "catalog": "node scripts/build-catalog.mjs",
     "build": "node scripts/build.mjs",
-    "dev": "npm run build && npx --yes serve dist"
+    "dev": "npm run build && node scripts/serve.mjs"
   },
   "devDependencies": {
     "sharp": "^0.35.6"
