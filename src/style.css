@@ -824,6 +824,78 @@ a:hover {
   color: var(--ink-muted);
 }
 
+.node-note {
+  margin-top: 6px;
+  padding-top: 7px;
+  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  font-size: 0.78125rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--ink-secondary);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.node-note.is-empty {
+  color: var(--ink-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.is-root .node-note,
+.is-root .node-note.is-empty {
+  color: var(--ink-inverse);
+}
+
+.panel-note .panel-section-label {
+  display: flex;
+  justify-content: space-between;
+}
+
+.panel-note-count {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel-note-row {
+  display: flex;
+  gap: 8px;
+}
+
+.panel-note-row input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 1rem; /* 이보다 작으면 아이폰이 화면을 확대한다 */
+  color: var(--ink-primary);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.panel-note-row button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.panel-note-hint {
+  margin: 6px 0 0;
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+}
+
+.library-item-note {
+  margin-top: 4px;
+  font-size: 0.8125rem;
+  color: var(--ink-secondary);
+  overflow-wrap: anywhere;
+}
+
 .node-status-text {
   display: inline-flex;
   align-items: center;
@@ -1114,6 +1186,7 @@ a:hover {
 .evidence-panel.is-open,
 .library-drawer.is-open {
   visibility: visible;
+  transition: transform 220ms var(--ease-out), visibility 0s; /* 열리자마자 초점을 받을 수 있게 */
 }
 
 .sheet-handle {

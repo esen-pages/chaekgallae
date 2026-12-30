@@ -8,7 +8,7 @@ const $ = id => document.getElementById(id);
 const MIN_ZOOM = 0.35, MAX_ZOOM = 1.6, MAX_UNDO = 30;
 const still = matchMedia('(prefers-reduced-motion: reduce)'), narrow = matchMedia('(max-width: 767px)');
 
-let data, books = new Map(), {map, liked} = store.empty();
+let data, books = new Map(), {map, liked, notes} = store.empty();
 let undo = [], selected = null, recent = null, placed = null, tab = 'read', option = -1, saveWarned = false;
 const camera = {x: 0, y: 0, zoom: 1};
 
@@ -48,7 +48,7 @@ function toast(text) {
 /* --- 상태 바꾸기 --- */
 function persist() {
   let ok = false;
-  try { ok = store.save(localStorage, {map, liked}); } catch { /* 저장소를 막아 둔 브라우저 */ }
+  try { ok = store.save(localStorage, {map, liked, notes}); } catch { /* 저장소를 막아 둔 브라우저 */ }
   if (!ok && !saveWarned) { saveWarned = true; toast('이 브라우저에서는 지도가 저장되지 않아요. 창을 닫으면 사라집니다.'); }
   const count = new Set([...liked.map(b => b.bookId), ...(map ? Object.values(map.nodes).filter(n => n.chosen).map(n => n.bookId) : [])]).size;
   $('library-count').textContent = count;
@@ -216,7 +216,11 @@ function bookCard(id) {
   if (favorite) row.append(heart(true, 'node-like-mark'));
   else if (!data.isMock) row.append(el('span', 'node-mention-hint', exposureOf(n).short));
   e.append(el('div', 'node-title', n.title), el('div', 'node-author', n.author), row);
-  e.setAttribute('aria-label', [n.title, n.author, statusText(id), favorite && '관심 도서'].filter(Boolean).join(', '));
+  if (n.chosen) {
+    const note = notes[n.bookId];
+    e.append(el('div', 'node-note' + (note ? '' : ' is-empty'), note ?? '한 줄 감상 남기기', () => setTimeout(() => $('note-input')?.focus())));
+  }
+  e.setAttribute('aria-label', [n.title, n.author, statusText(id), favorite && '관심 도서', notes[n.bookId] && `감상: ${notes[n.bookId]}`].filter(Boolean).join(', '));
   return e;
 }
 function renderMap() {
@@ -336,6 +340,30 @@ function whySection(n) {
   section.append(line, el('p', 'panel-why', n.why));
   return section;
 }
+function noteSection(n) {
+  const section = el('form', 'panel-note'), label = el('label', 'panel-section-label', '한 줄 감상'), row = el('div', 'panel-note-row'), input = el('input'), count = el('span', 'panel-note-count');
+  input.id = label.htmlFor = 'note-input';
+  Object.assign(input, {type: 'text', maxLength: store.NOTE_MAX, value: notes[n.bookId] ?? '', placeholder: '읽고 난 느낌을 짧게 적어 보세요', autocomplete: 'off', enterKeyHint: 'done'});
+  const tally = () => { count.textContent = `${input.value.length}/${store.NOTE_MAX}`; };
+  const keep = () => {
+    const next = store.setNote(notes, n.bookId, input.value);
+    if (next[n.bookId] === notes[n.bookId]) return;
+    notes = next;
+    persist();
+    renderMap();
+    toast(notes[n.bookId] ? '감상을 저장했어요.' : '감상을 지웠어요.');
+  };
+  input.addEventListener('input', tally);
+  input.addEventListener('change', keep); // 저장을 누르지 않고 다른 곳을 눌러도 남긴다
+  section.addEventListener('submit', e => { e.preventDefault(); keep(); });
+  const save = el('button', 'btn-secondary', '저장');
+  save.type = 'submit';
+  row.append(input, save);
+  label.append(count);
+  section.append(label, row, el('p', 'panel-note-hint', '이 기기에만 저장되고 다른 사람에게는 보이지 않아요.'));
+  tally();
+  return section;
+}
 function link(text, href, outside = true) {
   const a = el('a', 'genrank-link', text);
   a.href = href;
@@ -366,7 +394,7 @@ function openPanel(id) {
   $('evidence-status').style.color = !root && n.chosen ? color(map.branches[n.branch].reasonId) : 'var(--ink-muted)';
   $('evidence-title').textContent = n.title;
   $('evidence-author').textContent = n.author;
-  $('evidence-body').replaceChildren(...[n.chosen && reasonSection(id), !root && whySection(n), evidenceSection(n), aboutSection(n)].filter(Boolean));
+  $('evidence-body').replaceChildren(...[n.chosen && reasonSection(id), n.chosen && noteSection(n), !root && whySection(n), evidenceSection(n), aboutSection(n)].filter(Boolean));
   $('evidence-body').scrollTop = 0;
 
   const row = el('div', 'panel-action-row'), on = store.isLiked(liked, n.bookId);
@@ -442,6 +470,7 @@ function renderLibrary() {
     const e = el('button', 'library-item', '', () => { closeLibrary(); if (onMap) reveal(b.bookId); else if (book) begin(book); });
     const main = el('div', 'library-item-main');
     main.append(el('div', 'library-item-title', b.title), el('div', 'library-item-sub', b.author));
+    if (notes[b.bookId]) main.append(el('div', 'library-item-note', notes[b.bookId]));
     e.append(main, el('span', 'library-item-action', onMap ? '지도에서 보기' : book ? '새 지도 시작' : '이번 자료에 없음'));
     e.disabled = !onMap && !book;
     return e;
@@ -551,9 +580,9 @@ async function boot() {
   const slow = setTimeout(() => setScreen('loading'), 400);
   try { data = await loadCatalog(); } catch { setScreen('error'); return; } finally { clearTimeout(slow); }
   books = new Map(data.books.map(b => [b.id, b]));
-  try { ({map, liked} = store.load(localStorage)); } catch { /* 저장소를 막아 둔 브라우저 */ }
+  try { ({map, liked, notes} = store.load(localStorage)); } catch { /* 저장소를 막아 둔 브라우저 */ }
   $('start-week').textContent = $('info-data-note').textContent = data.isMock ? '아직 GenRank 자료를 연결하지 않았어요.' : `${data.weekStart} 주 자료예요.`;
-  if (map || liked.length) persist();
+  if (map || liked.length || Object.keys(notes).length) persist();
   setScreen('start');
   const book = books.get(new URLSearchParams(location.search).get('book'));
   if (book) { history.replaceState(null, '', location.pathname); begin(book); }

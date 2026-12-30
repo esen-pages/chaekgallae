@@ -53,7 +53,7 @@ test('이유 이름은 책마다 다르고, 이미 쓴 주제는 뒤로 미룬�
 test('저장하고 다시 열면 고르지 않은 책까지 그대로다', () => {
   const box = new Map(), storage = {getItem: k => box.get(k) ?? null, setItem: (k, v) => box.set(k, v)};
   const map = pick(ask(store.start(book('demian')), 'demian', 'self'), 'wheel');
-  const s = {map, liked: store.toggleLike([], store.findBook(map, 'prince'))};
+  const s = {map, liked: store.toggleLike([], store.findBook(map, 'prince')), notes: store.setNote({}, 'wheel', '다시 읽고 싶다')};
   assert(store.save(storage, s));
   assert.deepEqual(store.load(storage), JSON.parse(JSON.stringify(s)));
   assert.deepEqual(store.toggleLike(s.liked, {bookId: 'prince'}), []);
@@ -86,4 +86,14 @@ test('실제 자료로 지도를 크게 키워도 책이 겹치지 않고 같은
     assert.equal(new Set(store.bookIds(map)).size, store.bookIds(map).length);
   }
   assert(checked > 25, String(checked));
+});
+
+test('한 줄 감상은 다듬어 저장하고 비우면 지운다', () => {
+  const one = store.setNote({b: '그대로'}, 'a', '  두 줄로\n적은   감상 ');
+  assert.deepEqual(one, {b: '그대로', a: '두 줄로 적은 감상'});
+  assert.equal(store.setNote({}, 'a', '가'.repeat(99)).a.length, store.NOTE_MAX);
+  assert.deepEqual(store.setNote(one, 'a', '   '), {b: '그대로'});
+  const old = {getItem: () => '{"map":null,"liked":[]}'}, broken = {getItem: () => '{"map":null,"liked":[],"notes":{"a":3,"b":"좋다"}}'};
+  assert.deepEqual(store.load(old).notes, {}, '감상이 없던 때 저장한 자료도 열린다');
+  assert.deepEqual(store.load(broken).notes, {b: '좋다'});
 });

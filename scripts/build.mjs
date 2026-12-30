@@ -86,7 +86,7 @@ ${data.maxUnconfirmed ? '<li>너무 낯선 책만 나오지 않도록, 한 번�
 <h2>데이터 출처</h2><ul>
 <li><a href="${esc(data.genrankUrl)}">GenRank.com</a>${data.weekStart ? `, ${esc(data.weekStart)} 주` : ' (연결 전)'}</li>
 <li><a href="https://ko.wikipedia.org/">한국어 위키백과</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>. 책 분류와 문서 주소를 참고했고, 각 책의 문서는 책 페이지에 연결했어요.</li></ul>
-<h2>개인정보</h2><p>지도와 읽은 책은 이 기기의 브라우저에만 저장돼요. 서버로 보내지 않습니다.</p>`,
+<h2>개인정보</h2><p>지도와 읽은 책, 한 줄 감상은 이 기기의 브라우저에만 저장돼요. 서버로 보내지 않습니다.</p>`,
 }));
 writeFileSync('dist/404.html', page({title: '페이지를 찾을 수 없어요 | 책갈래', desc: DESC, path: '', up: new URL(SITE).pathname, image: 'og/home.png', body: `<h1>페이지를 찾을 수 없어요</h1><p>주소가 바뀌었거나 이번 주 자료에서 빠진 책이에요.</p><a class="start btn-primary" href="${new URL(SITE).pathname}">처음으로</a>`}));
 const urls = ['', 'about/', ...data.books.map(b => b.pagePath)];
