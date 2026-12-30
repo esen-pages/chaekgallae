@@ -1,8 +1,8 @@
 # 책갈래 | 《삼체》 다음 책이 바뀐 이유
 
-개발 트랙 시연 영상 제작안 · 2분 4초 · 16:9 · 1080p. 길이와 화면 비율은 편집 제안이다. [공식 요강과 FAQ](https://www.genrank.com/ko-kr/contest) · [검증한 소스](https://github.com/esen-pages/chaekgallae/commit/f017480b32aedcc3205b2be07bac43f3bbd4c125) · [한국어 자막](BOOK_DEMO.srt)
+개발 트랙 시연 영상 최종본 · 4차 편집본 채택 · 2분 4초 · 16:9 · 1080p. [공식 요강과 FAQ](https://www.genrank.com/ko-kr/contest) · [검증한 소스](https://github.com/esen-pages/chaekgallae/commit/f017480b32aedcc3205b2be07bac43f3bbd4c125) · [한국어 자막](BOOK_DEMO.srt)
 
-## 네 번째 편집본 · Sound 한국어 내레이션
+## 최종 대본 · Sound 한국어 내레이션
 
 책갈래 | GenRank.com API 시연 영상 4차 내레이션
 
