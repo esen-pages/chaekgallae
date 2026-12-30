@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {displayTitle, isBook, readTable, titleKeys} from '../scripts/lib/books.mjs';
 import {buildExposure, isRelated} from '../scripts/lib/exposure.mjs';
-import {TIE, fitness, order} from '../scripts/lib/rank.mjs';
+import {TIE, fitness, order, splitThemes} from '../scripts/lib/rank.mjs';
 import {getReasons, recommend, searchBooks} from '../src/adapter.mjs';
 
 const fixture = f => JSON.parse(readFileSync(new URL('./fixtures/' + f, import.meta.url)));
@@ -65,6 +65,23 @@ test('언급이 확인되지 않은 책은 세 권 중 한 권까지만 넣는�
   const data = {...fixture('catalog.mock.json'), maxUnconfirmed: 1};
   const {items} = recommend(data, {bookId: 'demian', reasonId: 'self', mapBookIds: ['demian']});
   assert.deepEqual(items.map(i => i.bookId), ['wheel', 'prince', 'alice']);
+});
+
+test('비소설은 갈래가 맞는 질문만 세고 소설 질문은 세지 않는다', () => {
+  const finance = ['비소설', '투자'];
+  assert(isRelated('주식 투자 공부하기 좋은 책 추천해 줘', finance));
+  assert(isRelated('읽을 만한 최고의 논픽션 책은?', finance));
+  assert(!isRelated('쉽게 읽히는 과학 교양서 추천해 줘', finance));
+  assert(!isRelated('역대 최고의 소설은?', finance));
+  assert(!isRelated('가장 영감을 주는 회고록은?', ['한국']));
+});
+test('주제를 이유마다 나눠 담고, 고른 주제를 다루는 책을 더 쳐 준다', () => {
+  const b = {themes: ['자아', '방황', '종교'], reasons: {self: 3, growth: 3}, fiction: true};
+  const split = splitThemes(b, [{id: 'self', themes: ['자아', '방황']}, {id: 'growth', themes: ['방황']}, {id: 'love', themes: ['종교']}]);
+  assert.deepEqual(split, {self: ['자아'], growth: ['방황']});
+  const c = {themes: ['자아', '바다'], reasons: {self: 2}, fiction: true}, fit = fitness([b, c]);
+  assert(fit(b, c, 'self', ['자아']).fit > fit(b, c, 'self', ['방황']).fit);
+  assert(fit(b, {...c, fiction: false}, 'self').fit < fit(b, c, 'self').fit, '다른 분야는 조금 뒤로');
 });
 
 test('책 표에 빠지거나 잘못 적은 값이 없다', () => {

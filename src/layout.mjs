@@ -1,19 +1,12 @@
 // 마인드맵 자리 잡기. 시작 책에서 오른쪽, 왼쪽, 아래, 위로 뻗는다.
 // 가지마다 차지할 폭을 먼저 재서 놓기 때문에 책이 몇 권이든 겹치지 않는다.
-import {ROOT, branchesOf, foldable} from './store.mjs';
+import {ROOT, branchesOf} from './store.mjs';
 
 const REACH = {side: 212, updown: 198}, FROM_ROOT = {side: 232, updown: 214}; // 책 가장자리에서 다음 책까지
 const GAP = {side: 36, updown: 32}, BRANCH_GAP = 34, CLEAR = 36;
 
-/** 가지에 보이는 것들. key는 크기를 잴 때 쓴다. */
-export function slotsOf(map, b) {
-  const hidden = foldable(map, b);
-  if (b.folded && hidden.length) return [
-    ...b.children.filter(id => !hidden.includes(id)).map(id => ({type: 'node', id, key: id})),
-    {type: 'more', branch: b.id, count: hidden.length, key: 'more-' + b.id}];
-  const all = b.children.map(id => ({type: 'node', id, key: id}));
-  return hidden.length ? [...all, {type: 'fold', branch: b.id, key: 'fold-' + b.id}] : all;
-}
+/** 가지에 달린 책들. key는 크기를 잴 때 쓴다. */
+export const slotsOf = b => b.children.map(id => ({id, key: id}));
 
 /** 세제곱 베지어 곡선의 한 점. 줄기와 이름표가 같은 곡선을 쓴다. */
 export function curve(x1, y1, x2, y2, dir, t) {
@@ -33,12 +26,11 @@ export function layout(map, size) {
     const spans = new Map();
     const sum = (list, gap) => list.reduce((s, x) => s + x, 0) + gap * Math.max(0, list.length - 1);
     const spanSlot = s => {
-      const own = across(size(s.key));
-      const v = s.type === 'node' ? Math.max(own, sum(branchesOf(map, s.id).map(spanBranch), GAP[kind] + BRANCH_GAP)) : own;
+      const v = Math.max(across(size(s.key)), sum(branchesOf(map, s.id).map(spanBranch), GAP[kind] + BRANCH_GAP));
       spans.set(s.key, v);
       return v;
     };
-    const spanBranch = b => { const v = sum(slotsOf(map, b).map(spanSlot), GAP[kind]); spans.set(b.id, v); return v; };
+    const spanBranch = b => { const v = sum(slotsOf(b).map(spanSlot), GAP[kind]); spans.set(b.id, v); return v; };
 
     const placed = [];
     const grow = (parentId, list) => {
@@ -48,11 +40,11 @@ export function layout(map, size) {
       for (const b of list) {
         const slots = [];
         let w = v;
-        for (const s of slotsOf(map, b)) {
+        for (const s of slotsOf(b)) {
           const {w: sw, h: sh} = size(s.key), u = start + sign * along({w: sw, h: sh}) / 2, mid = w + spans.get(s.key) / 2;
           const slot = {...s, x: side ? u : mid, y: side ? mid : u, w: sw, h: sh};
           slots.push(slot); placed.push(slot);
-          if (s.type === 'node') { nodes[s.id] = slot; grow(s.id, branchesOf(map, s.id)); }
+          nodes[s.id] = slot; grow(s.id, branchesOf(map, s.id));
           w += spans.get(s.key) + GAP[kind];
         }
         branches[b.id] = {id: b.id, parent: parentId, reasonId: b.reasonId, dir, slots};
@@ -78,16 +70,15 @@ export function layout(map, size) {
   const boxes = [{...nodes[ROOT]}];
   for (const b of Object.values(branches)) {
     const p = nodes[b.parent], side = b.dir === 'right' || b.dir === 'left', sign = b.dir === 'right' || b.dir === 'down' ? 1 : -1;
-    const real = b.slots.filter(s => s.type !== 'fold');
-    const avg = k => real.reduce((s, x) => s + x[k], 0) / real.length;
+    const avg = k => b.slots.reduce((s, x) => s + x[k], 0) / b.slots.length;
     b.pX = side ? p.x + sign * p.w / 2 : p.x;
     b.pY = side ? p.y : p.y + sign * p.h / 2;
-    const first = real[0];
+    const first = b.slots[0];
     if (side) { b.jX = b.pX + (first.x - sign * first.w / 2 - b.pX) * 0.62; b.jY = b.pY * 0.25 + avg('y') * 0.75; }
     else { b.jX = b.pX * 0.25 + avg('x') * 0.75; b.jY = b.pY + (first.y - sign * first.h / 2 - b.pY) * 0.62; }
     const label = curve(b.pX, b.pY, b.jX, b.jY, b.dir, side ? 0.5 : 0.7);
     b.labelX = label.x; b.labelY = label.y;
-    boxes.push(...b.slots, {x: label.x, y: label.y, w: 120, h: 32});
+    boxes.push(...b.slots, {x: label.x, y: label.y, w: 150, h: 32});
   }
   return {nodes, branches, bounds: {
     minX: Math.min(...boxes.map(b => b.x - b.w / 2)), maxX: Math.max(...boxes.map(b => b.x + b.w / 2)),

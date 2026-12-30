@@ -1,5 +1,6 @@
 // 화면. 스튜디오(제미나이) 디자인을 바탕으로 했고, 지도 상태는 store.mjs, 자리 계산은 layout.mjs가 맡는다.
-import {getReasons, loadCatalog, recommend, searchBooks} from './adapter.mjs';
+import {getReasons, loadCatalog, pickFocus, recommend, searchBooks} from './adapter.mjs';
+import {joinWords} from './words.mjs';
 import {curve, layout, slotsOf} from './layout.mjs';
 import * as store from './store.mjs';
 
@@ -35,6 +36,7 @@ const show = (id, on) => $(id).classList.toggle('hidden', !on);
 const color = reasonId => `var(--branch-${reasonId}, var(--accent))`;
 const soft = reasonId => `var(--branch-${reasonId}-soft, var(--accent-soft))`;
 const label = reasonId => data.reasons.find(r => r.id === reasonId)?.label ?? '이어진 책';
+const branchName = b => joinWords(b.focus ?? []) || label(b.reasonId);
 
 let toastTimer;
 function toast(text) {
@@ -217,25 +219,13 @@ function bookCard(id) {
   e.setAttribute('aria-label', [n.title, n.author, statusText(id), favorite && '관심 도서'].filter(Boolean).join(', '));
   return e;
 }
-function setFold(branchId, folded) {
-  recent = null;
-  update(store.fold(map, branchId, folded));
-  renderMap();
-}
-
 function renderMap() {
   if (!map) return;
   const layer = $('map-nodes-layer'), edges = $('map-edges-svg'), cards = new Map(), focused = document.activeElement?.dataset?.key;
   const add = (key, e) => { e.dataset.key = key; cards.set(key, e); };
   const visit = id => {
     add(id, bookCard(id));
-    for (const b of store.branchesOf(map, id)) for (const s of slotsOf(map, b)) {
-      if (s.type === 'node') { visit(s.id); continue; }
-      const more = s.type === 'more';
-      const e = el('button', more ? 'collapsed-toggle-btn' : 'fold-unchosen-btn', more ? `고르지 않은 책 ${s.count}권` : '고르지 않은 책 접기', () => setFold(b.id, !more));
-      e.setAttribute('aria-label', `${label(b.reasonId)} 가지의 고르지 않은 책 ${more ? `${s.count}권 펼치기` : '접기'}`);
-      add(s.key, e);
-    }
+    for (const b of store.branchesOf(map, id)) for (const s of slotsOf(b)) visit(s.id);
   };
   visit(store.ROOT);
   layer.replaceChildren(...cards.values());
@@ -252,13 +242,12 @@ function renderMap() {
     draw('circle', {cx: b.jX, cy: b.jY, r: w2 / 2 + 0.6, class: grow});
     for (const s of b.slots) {
       put(cards.get(s.key), s.x, s.y);
-      if (s.type === 'fold') continue;
-      const status = s.type === 'more' ? 'unchosen' : store.status(map, s.id);
+      const status = store.status(map, s.id);
       const [from, to] = {unchosen: [Math.max(3.6, w2 * 0.68), 1.5], read: [Math.max(5.8, w2), 2.6], new: [Math.max(4.4, w2 * 0.86), 1.9]}[status];
       draw('path', {d: ribbon(b.jX, b.jY, side ? s.x - sign * s.w / 2 : s.x, side ? s.y : s.y - sign * s.h / 2, b.dir, from, to),
         class: 'edge-twig-taper' + (status === 'unchosen' ? ' is-unchosen' : '') + grow});
     }
-    const name = el('div', 'branch-label', label(b.reasonId));
+    const name = el('div', 'branch-label', branchName(map.branches[b.id]));
     put(name, b.labelX, b.labelY);
     name.style.color = color(b.reasonId); name.style.backgroundColor = soft(b.reasonId);
     layer.append(name);
@@ -311,8 +300,7 @@ function openBook(id) {
   focusOn(id);
 }
 function reveal(bookId) {
-  const n = store.findBook(map, bookId), b = map.branches[n.branch];
-  if (b?.folded) { map = store.fold(map, b.id, false); persist(); }
+  const n = store.findBook(map, bookId);
   setScreen('map');
   openBook(n.id);
 }
@@ -327,12 +315,15 @@ function reasonSection(id) {
     return section;
   }
   const list = el('div', 'reason-list');
+  const seen = store.usedThemes(map);
   for (const [r, result] of options) {
-    const e = el('button', 'reason-choice-btn', '', () => expand(id, result)), left = el('span', 'reason-choice-left');
+    const focus = pickFocus(data, n.bookId, r.id, seen), name = joinWords(focus) || r.label;
+    const e = el('button', 'reason-choice-btn', '', () => expand(id, result, focus)), left = el('span', 'reason-choice-left'), text = el('span', 'reason-choice-text', name);
+    if (focus.length) text.append(el('small', '', r.label));
     e.style.setProperty('--reason-color', color(r.id));
-    left.append(el('span', 'reason-line-sample'), el('span', '', r.label));
+    left.append(el('span', 'reason-line-sample'), text);
     e.append(left, el('span', 'reason-choice-count', result.items.length + '권'));
-    e.setAttribute('aria-label', `${r.label}, 후보 ${result.items.length}권`);
+    e.setAttribute('aria-label', `${name}, 후보 ${result.items.length}권`);
     list.append(e);
   }
   section.append(list);
@@ -341,7 +332,7 @@ function reasonSection(id) {
 function whySection(n) {
   const section = el('section'), line = el('div', 'panel-why-reason'), swatch = el('span', 'panel-why-swatch'), {reasonId} = map.branches[n.branch];
   line.style.color = swatch.style.backgroundColor = color(reasonId);
-  line.append(swatch, el('span', '', `'${label(reasonId)}' 가지로 이어진 이유`));
+  line.append(swatch, el('span', '', `'${branchName(map.branches[n.branch])}' 가지로 이어진 이유`));
   section.append(line, el('p', 'panel-why', n.why));
   return section;
 }
@@ -413,8 +404,8 @@ function closePanel() {
   renderMap();
   if (inside) ($('map-nodes-layer').querySelector(`[data-key="${id}"]`) ?? $('map-viewport')).focus({preventScroll: true});
 }
-function expand(id, result) {
-  update(store.addBranch(map, id, result));
+function expand(id, result, focus) {
+  update(store.addBranch(map, id, result, focus));
   recent = store.latestBranch(map).id;
   if (narrow.matches) closePanel(); else openPanel(id);
   focusOn(id, recent);

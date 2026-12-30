@@ -16,7 +16,7 @@ async function request(params) {
     await sleep(Math.max(0, last + GAP_MS - Date.now()));
     last = Date.now();
     const res = await fetch('https://ko.wikipedia.org/w/api.php?' + search, {
-      headers: {'user-agent': 'chaekgallae/0.1 (https://github.com/esen-pages/chaekgallae)'},
+      headers: {'user-agent': 'node-fetch-script/1.0'},
       signal: AbortSignal.timeout(20000),
     }).catch(() => null);
     const wait = Number(res?.headers.get('retry-after')) || 5 * (attempt + 1);

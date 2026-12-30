@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {recommend} from '../src/adapter.mjs';
+import {pickFocus, recommend} from '../src/adapter.mjs';
+import {joinWords} from '../src/words.mjs';
 import * as store from '../src/store.mjs';
 import {layout, slotsOf} from '../src/layout.mjs';
 
@@ -24,15 +25,26 @@ test('고르지 않은 책이 남고 나중에 골라도 기존 길이 그대로
   assert.deepEqual([statuses(two).wheel, statuses(two).prince, statuses(two).siddhartha], ['read', 'read', 'unchosen']);
   assert.deepEqual(two.branches, one.branches);
 });
-test('접었다 펼치고, 선택을 취소하면 다시 펼쳐진다', () => {
+test('책이 많아져도 고르지 않은 책을 접지 않고, 선택을 취소할 수 있다', () => {
   let map = pick(ask(store.start(book('demian')), 'demian', 'self'), 'wheel');
-  const branch = store.latestBranch(map);
-  assert.deepEqual(slotsOf(map, branch).map(s => s.type), ['node', 'node', 'node', 'fold']);
-  map = store.fold(map, branch.id, true);
-  assert.deepEqual(slotsOf(map, store.latestBranch(map)).map(s => s.type), ['node', 'more']);
+  assert.equal(slotsOf(store.latestBranch(map)).length, 3);
   map = store.unchoose(map, store.findBook(map, 'wheel').id);
-  assert.deepEqual(slotsOf(map, store.latestBranch(map)).map(s => s.type), ['node', 'node', 'node']);
+  assert.equal(statuses(map).siddhartha, 'new');
   assert.equal(store.unchoose(map, store.ROOT), map, '시작 책은 취소할 수 없다');
+  const old = structuredClone(map);
+  store.latestBranch(old).folded = true; // 예전에 접어 둔 채 저장한 지도
+  assert.equal(slotsOf(store.latestBranch(old)).length, 3);
+});
+test('이유 이름은 책마다 다르고, 이미 쓴 주제는 뒤로 미룬다', () => {
+  const d = {groups: [{bookId: 'a', reasonId: 'self', focus: ['자아', '방황', '고독'], candidates: []}]};
+  assert.deepEqual(pickFocus(d, 'a', 'self'), ['자아', '방황']);
+  assert.deepEqual(pickFocus(d, 'a', 'self', new Set(['자아'])), ['방황', '고독']);
+  assert.deepEqual(pickFocus(data, 'demian', 'self'), [], '예전 자료에는 focus가 없다');
+  assert.equal(joinWords(['자아', '방황']), '자아와 방황');
+  assert.equal(joinWords(['죄책감', '고독']), '죄책감과 고독');
+  assert.equal(joinWords(['인공지능', '과학과 윤리']), '인공지능, 과학과 윤리');
+  const map = store.addBranch(store.start(book('demian')), store.ROOT, recommend(data, {bookId: 'demian', reasonId: 'self'}), ['자아']);
+  assert(store.usedThemes(map).has('자아'));
 });
 test('저장하고 다시 열면 고르지 않은 책까지 그대로다', () => {
   const box = new Map(), storage = {getItem: k => box.get(k) ?? null, setItem: (k, v) => box.set(k, v)};
@@ -61,9 +73,7 @@ test('실제 자료로 지도를 크게 키워도 책이 겹치지 않고 같은
         const result = recommend(real, {...groups[random(groups.length)], mapBookIds: store.bookIds(map)});
         if (result.items.length) map = store.addBranch(map, n.id, result);
       }
-      const branches = Object.values(map.branches);
-      if (branches.length && step % 5 === 4) { const b = branches[random(branches.length)]; map = store.fold(map, b.id, !b.folded); }
-      const size = k => map.nodes[k] ? {w: k === store.ROOT ? 222 : 192, h: 80 + map.nodes[k].title.length * 3} : {w: 158, h: 46};
+      const size = k => ({w: k === store.ROOT ? 222 : 192, h: 80 + map.nodes[k].title.length * 3});
       const placed = layout(map, size), boxes = [{key: store.ROOT, ...placed.nodes[store.ROOT]}, ...Object.values(placed.branches).flatMap(b => b.slots)];
       for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1))
         assert(Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2, `${round}/${step} ${a.key} ${b.key}`);

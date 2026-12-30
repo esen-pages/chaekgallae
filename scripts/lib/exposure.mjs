@@ -21,8 +21,16 @@ const GENRES = [
 const FICTION = /술술 읽히는|베스트셀러|어린이 책|초등학생 필독서|소설|문학|동화|SF|추리|스릴러|판타지|미스터리/i;
 const NOT_FICTION = /자기 ?계발|경제|투자|재테크|경영|과학책|교양|에세이|만화|웹툰|웹소설|그림책|작가는|역사책|문제집|교재|요리|육아/;
 
+// 비소설은 주제 질문이 서로 달라서, 책의 갈래 중 하나라도 묻는 질문이면 관련 질문이다.
+const TOPICS = {
+  자기계발: /자기 ?계발|습관/, 심리: /심리학|인간관계/, 과학: /과학 교양/, 역사책: /역사책/, 경제: /경제 흐름/, 투자: /주식|부자 마인드/,
+  경영: /비즈니스|창업가|마케터|리더십/, 인문: /인문학/, 회고록: /회고록/, 전기: /전기|자서전|평전/, 에세이: /에세이/,
+};
+const ANY_NONFICTION = /논픽션|술술 읽히는|베스트셀러/;
+
 /** 질문이 이름을 댄 장르를 책이 모두 갖고 있으면 관련 질문이다. */
 export function isRelated(text, tags) {
+  if (tags.includes('비소설')) return ANY_NONFICTION.test(text) || tags.some(t => TOPICS[t]?.test(text));
   if (!FICTION.test(text) || NOT_FICTION.test(text)) return false;
   return GENRES.every(([, inQuestion, inTags]) => !inQuestion.test(text) || tags.some(t => inTags.test(t)));
 }

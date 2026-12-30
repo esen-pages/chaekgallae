@@ -3,9 +3,11 @@ export const MIN_FIT = 0.5;     // 이보다 덜 맞으면 추천하지 않는�
 export const HIGH_FIT = 1.2;
 export const TIE = 0.35;        // 적합도 차이가 이보다 크면 노출도로 순서가 바뀌지 않는다
 export const KEEP = 12;
+export const FOCUS = 0.3;       // 고른 이유에 적힌 주제를 후보도 다루면 더한다
+export const OTHER_KIND = 0.3;  // 소설에서 비소설로(또는 반대로) 넘어가면 뺀다
 
 /**
- * 두 책이 얼마나 맞는지 재는 함수를 만든다. 책은 {themes, reasons}.
+ * 두 책이 얼마나 맞는지 재는 함수를 만든다. 책은 {themes, reasons, fiction}. focus는 이유에 적힌 주제들이다.
  * 겹치는 주제가 드물수록, 그리고 고른 이유가 후보에서 두드러질수록 점수가 높다.
  */
 export function fitness(books) {
@@ -13,12 +15,27 @@ export function fitness(books) {
   for (const b of books) for (const t of b.themes) count.set(t, (count.get(t) ?? 0) + 1);
   const weight = t => Math.log(1 + books.length / count.get(t)) ** 2;
   const size = b => Math.sqrt(b.themes.reduce((s, t) => s + weight(t), 0));
-  return (a, b, reasonId) => {
+  return (a, b, reasonId, focus = []) => {
     const strength = b.reasons[reasonId] ?? 0;
     const shared = a.themes.filter(t => b.themes.includes(t)).sort((x, y) => weight(y) - weight(x));
     const overlap = shared.reduce((s, t) => s + weight(t), 0) / (size(a) * size(b));
-    return {shared, fit: strength < 2 ? 0 : (strength - 2) * 0.5 + 2 * overlap};
+    return {shared, fit: strength < 2 ? 0 : (strength - 2) * 0.5 + 2 * overlap
+      + (shared.some(t => focus.includes(t)) ? FOCUS : 0) - (a.fiction !== b.fiction ? OTHER_KIND : 0)};
   };
+}
+
+/** 책의 주제를 가장 어울리는 이유 하나에 나눠 담는다. reasons: [{id, themes}] → {이유: 주제들} */
+export function splitThemes(book, reasons) {
+  const own = reasons.filter(r => book.reasons[r.id]), out = Object.fromEntries(own.map(r => [r.id, []]));
+  const fits = t => own.filter(r => r.themes.includes(t));
+  // 갈 곳이 적은 주제부터, 아직 주제가 적은 이유에 넣는다.
+  for (const t of [...book.themes].sort((a, b) => fits(a).length - fits(b).length)) {
+    const [r] = fits(t).sort((a, b) => out[a.id].length - out[b.id].length || book.reasons[b.id] - book.reasons[a.id]);
+    if (r) out[r.id].push(t);
+  }
+  // 남는 주제가 없던 이유는 다른 이유와 같은 주제를 나눠 쓴다.
+  for (const r of own) if (!out[r.id].length) out[r.id] = book.themes.filter(t => r.themes.includes(t));
+  return out;
 }
 
 /** 노출이 낮을수록 1에 가깝다. 미관측과 판단 보류는 중립인 0.5다. */

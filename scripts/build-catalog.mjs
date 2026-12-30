@@ -3,7 +3,8 @@
 import {existsSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
 import {displayTitle, readTable} from './lib/books.mjs';
 import {buildExposure} from './lib/exposure.mjs';
-import {HIGH_FIT, fitness, order} from './lib/rank.mjs';
+import {HIGH_FIT, fitness, order, splitThemes} from './lib/rank.mjs';
+import {joinWords, josa} from '../src/words.mjs';
 
 const json = f => JSON.parse(readFileSync(f, 'utf8'));
 const EXAMPLES = ['데미안', '채식주의자', '1984', '오만과 편견'];
@@ -29,15 +30,24 @@ const exposureOf = gen ? buildExposure({...gen, books})
 for (const b of books) b.exposure = exposureOf(b).exposure;
 
 const reasons = json('data/reasons.json'), measure = fitness(books), groups = [];
-const why = (shared, label) => shared.length
-  ? `${shared.slice(0, 3).map(t => `‘${t}’`).join(', ')} 같은 주제가 두 책에 함께 나와요.`
-  : `겹치는 주제는 적지만 ‘${label}’ 면이 두드러진 책이에요.`;
+// 겹치는 점과 새로 만나는 점을 함께 적어 책마다 다른 문장이 되게 한다.
+function why(from, to, shared, label, i) {
+  const fresh = to.themes.filter(t => !from.themes.includes(t)).slice(0, 2), same = joinWords(shared.slice(0, 2)), more = joinWords(fresh);
+  const writer = from.author && from.author === to.author ? '같은 작가의 책이에요. ' : '';
+  if (!same) return `${writer}겹치는 주제는 적지만 ‘${label}’ 면이 두드러진 책이에요.`;
+  return writer + [
+    `${josa(same, ['이', '가'])} 이어져요.${more && ` 여기에 ${josa(more, ['이', '가'])} 더해져요.`}`,
+    `${josa(same, ['을', '를'])} 다시 만나요.${more && ` 이번에는 ${more} 이야기로 넓어져요.`}`,
+    `두 책 모두 ${josa(same, ['을', '를'])} 다뤄요.${more && ` 이 책에서는 ${more}도 볼 수 있어요.`}`,
+  ][i % 3];
+}
 for (const b of books) for (const {id: reasonId, label} of reasons) {
   if (!b.reasons[reasonId]) continue;
-  const candidates = order(books.filter(c => c !== b).map(c => ({id: c.id, author: c.author, exposure: c.exposure, ...measure(b, c, reasonId)})));
+  const focus = splitThemes(b, reasons)[reasonId];
+  const candidates = order(books.filter(c => c !== b).map(c => ({id: c.id, author: c.author, exposure: c.exposure, ...measure(b, c, reasonId, focus)})));
   if (candidates.length < 3) throw new Error(`후보 부족: ${b.name} / ${label}`);
-  groups.push({bookId: b.id, reasonId, candidates: candidates.map(c => ({
-    bookId: c.id, why: why(c.shared, label), fit: c.fit >= HIGH_FIT ? 'high' : 'medium', difficulty: null, exposure: c.exposure}))});
+  groups.push({bookId: b.id, reasonId, focus, candidates: candidates.map((c, i) => ({
+    bookId: c.id, why: why(b, books.find(x => x.id === c.id), [...c.shared].sort((x, y) => focus.includes(y) - focus.includes(x)), label, i), fit: c.fit >= HIGH_FIT ? 'high' : 'medium', difficulty: null, exposure: c.exposure}))});
 }
 
 const catalog = {
@@ -45,7 +55,7 @@ const catalog = {
   genrankUrl: 'https://www.genrank.com/ko-kr/c/content-books',
   ...(gen && {maxUnconfirmed: 1}),
   exampleBookIds: EXAMPLES.flatMap(t => books.find(b => b.name === t)?.id ?? []),
-  books: books.map(b => ({id: b.id, title: b.name, author: b.author, coverUrl: null, pagePath: `book/${b.id}/`, source: '한국어 위키백과', sourceUrl: b.url,
+  books: books.map(b => ({id: b.id, title: b.name, author: b.author, coverUrl: null, pagePath: `book/${b.id}/`, source: b.url ? '한국어 위키백과' : null, sourceUrl: b.url, kind: b.fiction ? 'fiction' : 'nonfiction',
     themes: b.themes, exposure: b.exposure})),
   reasons: reasons.map(({id, label}) => ({id, label})), groups,
 };

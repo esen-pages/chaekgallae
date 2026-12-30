@@ -1,4 +1,6 @@
 // src와 catalog.json으로 dist를 만든다: 앱, 책별 페이지, 공유 이미지, 안내 페이지, 사이트맵.
+import {pickFocus} from '../src/adapter.mjs';
+import {joinWords} from '../src/words.mjs';
 import {cpSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import sharp from 'sharp';
 
@@ -60,8 +62,7 @@ for (const b of data.books) {
     body: `<h1>${esc(b.title)}</h1>${b.author ? `<p>${esc(b.author)}</p>` : ''}
 <p>이 책의 어떤 점이 좋았나요? 좋아한 점에 따라 다음 책이 달라져요.</p>
 <a class="start btn-primary" href="../../?book=${encodeURIComponent(b.id)}">이 책에서 지도 시작하기</a>
-${groups.map(g => `<section><h2>${esc(data.reasons.find(r => r.id === g.reasonId).label)}</h2><ul>${g.candidates.slice(0, 3).map(c => `<li><a href="../../${esc(books.get(c.bookId).pagePath)}">${esc(books.get(c.bookId).title)}</a><br>${esc(c.why + evidence(c.exposure))}</li>`).join('')}</ul></section>`).join('\n')}
-<p><a href="${esc(b.sourceUrl)}">${esc(b.source)}에서 이 책 보기</a></p>`,
+${groups.map(g => `<section><h2>${esc(joinWords(pickFocus(data, b.id, g.reasonId)) || data.reasons.find(r => r.id === g.reasonId).label)}</h2><ul>${g.candidates.slice(0, 3).map(c => `<li><a href="../../${esc(books.get(c.bookId).pagePath)}">${esc(books.get(c.bookId).title)}</a><br>${esc(c.why + evidence(c.exposure))}</li>`).join('')}</ul></section>`).join('\n')}${b.sourceUrl ? `\n<p><a href="${esc(b.sourceUrl)}">${esc(b.source)}에서 이 책 보기</a></p>` : ''}`,
   }));
 }
 // 이미지 변환은 여러 장을 함께 처리한다.
@@ -73,13 +74,13 @@ writeFileSync('dist/about/index.html', page({
   title: '추천 방법과 출처 | 책갈래', desc: '책갈래가 책을 고르는 방법, 데이터 출처와 한계를 설명합니다.', path: 'about/', up: '../', image: 'og/home.png',
   body: `<h1>추천 방법과 출처</h1>
 <h2>책을 고르는 방법</h2><ul>
-<li>소설 ${data.books.length}권의 주제어와 두드러진 점을 AI(Claude)로 정리해 두었어요. 고른 이유가 두드러지고 주제가 많이 겹치는 책부터 찾아요.</li>
+<li>소설 ${data.books.filter(b => b.kind === 'fiction').length}권과 인문·과학·경제·에세이 같은 비소설 ${data.books.filter(b => b.kind !== 'fiction').length}권의 주제어와 두드러진 점을 AI(Claude)로 정리해 두었어요. 고른 이유가 두드러지고 주제가 많이 겹치는 책부터 찾아요.</li>
 <li>비슷하게 잘 맞는 책끼리는 AI 답변에 덜 나온 책을 앞에 놓아요. 잘 맞는 정도가 크게 다르면 순서를 바꾸지 않아요.</li>
 ${data.maxUnconfirmed ? '<li>너무 낯선 책만 나오지 않도록, 한 번에 보여 주는 세 권 중 두 권 이상은 AI 답변에 나온 적이 있는 책으로 골라요.</li>' : ''}</ul>
 <h2>AI 언급 수의 뜻</h2>
 <p>GenRank.com이 매주 여러 AI에게 같은 질문을 하고 모은 답변에서 셌어요. 책과 갈래가 맞는 질문만 세고(예: 한국 단편, 로맨스, SF, 베스트셀러), 한 답변에 여러 번 나와도 한 번으로 셉니다.</p>
 <p>‘미관측’은 이번에 모은 답변에 없었다는 뜻이에요. AI가 절대 추천하지 않는 책이라는 뜻은 아닙니다. 갈래가 다른 질문의 답변에 나온 책은 그 사실을 함께 적어요. 제목이 겹치거나 답변이 적으면 ‘판단 보류’로 표시해요.</p>
-<h2>한계</h2><p>미리 정리한 소설 안에서만 추천하므로 최근 책이나 다른 분야의 책은 없을 수 있어요. 추천 이유는 겹치는 주제어로 자동으로 만든 문장이에요.</p>
+<h2>한계</h2><p>미리 정리한 책 안에서만 추천하므로 최근 책이나 덜 알려진 책은 없을 수 있어요. 추천 이유는 겹치는 주제어로 자동으로 만든 문장이에요.</p>
 <h2>데이터 출처</h2><ul>
 <li><a href="${esc(data.genrankUrl)}">GenRank.com</a>${data.weekStart ? `, ${esc(data.weekStart)} 주` : ' (연결 전)'}</li>
 <li><a href="https://ko.wikipedia.org/">한국어 위키백과</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>. 책 분류와 문서 주소를 참고했고, 각 책의 문서는 책 페이지에 연결했어요.</li></ul>

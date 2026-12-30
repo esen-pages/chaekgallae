@@ -57,6 +57,14 @@
   --branch-life-soft: #eceef8;
   --branch-adventure: #0b6284;
   --branch-adventure-soft: #e5f2f8;
+  --branch-idea: #6b3f7a;
+  --branch-idea-soft: #f4edf6;
+  --branch-science: #0f5f74;
+  --branch-science-soft: #e5f1f5;
+  --branch-practice: #7a4a10;
+  --branch-practice-soft: #f7efe3;
+  --branch-people: #9a3b3b;
+  --branch-people-soft: #f9eded;
 }
 
 /* --- Base Reset --- */
@@ -664,58 +672,6 @@ a:hover {
   box-shadow: 0 2px 6px rgba(20, 28, 38, 0.08), 0 0 0 2px var(--bg-canvas);
 }
 
-/* --- Collapsed Unchosen Toggle Node --- */
-.collapsed-toggle-btn {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  min-height: 44px;
-  min-width: 146px;
-  padding: 8px 14px;
-  background: var(--surface-muted);
-  border: 1.5px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--ink-secondary);
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  z-index: 3;
-  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out),
-    color 140ms var(--ease-out);
-}
-
-.collapsed-toggle-btn:hover {
-  background: var(--surface);
-  border-color: var(--ink-secondary);
-  color: var(--ink-primary);
-}
-
-/* --- Subtle Inline Fold Button for Expanded Unchosen --- */
-.fold-unchosen-btn {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  min-height: 44px;
-  padding: 8px 12px;
-  background: var(--surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  font-size: 0.78125rem;
-  font-weight: 600;
-  color: var(--ink-muted);
-  white-space: nowrap;
-  z-index: 3;
-  box-shadow: var(--shadow-sm);
-  transition: border-color 140ms var(--ease-out), color 140ms var(--ease-out);
-}
-
-.fold-unchosen-btn:hover {
-  border-color: var(--ink-secondary);
-  color: var(--ink-primary);
-}
-
 /* --- Book Node Cards (Text-led, NO book covers, NO pill soup) --- */
 .book-node {
   position: absolute;
@@ -1085,6 +1041,14 @@ a:hover {
   border-radius: 2px;
   background: var(--reason-color, var(--accent));
   flex-shrink: 0;
+}
+
+.reason-choice-text small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-muted);
 }
 
 .reason-choice-count {

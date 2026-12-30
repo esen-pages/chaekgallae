@@ -19,6 +19,12 @@ export const displayTitle = title => title.replace(/\s*\([^()]*\)$/, '');
 // 답변에서 다르게 적히는 제목
 const ALIASES = {
   '율리시스': ['율리시즈'], '삼국지연의': ['삼국지'], '매디슨 카운티의 다리': ['메디슨 카운티의 다리'],
+  '사피엔스': ['Sapiens'], '아주 작은 습관의 힘': ['Atomic Habits'], '습관의 힘': ['The Power of Habit'], '원씽': ['The One Thing', '원띵'], '딥 워크': ['Deep Work'],
+  '그릿': ['Grit'], '설득의 심리학': ['Influence'], '생각에 관한 생각': ['Thinking, Fast and Slow'], '상식 밖의 경제학': ['Predictably Irrational'], '비폭력 대화': ['Nonviolent Communication'],
+  '돈의 심리학': ['The Psychology of Money'], '전설로 떠나는 월가의 영웅': ['One Up on Wall Street'], '린 스타트업': ['The Lean Startup'], '비커밍': ['Becoming', '미셸 오바마: 비커밍'],
+  '배움의 발견': ['Educated', '에듀케이티드', '에듀케이티드: 타라 웨스트오버'], '자유를 향한 머나먼 길': ['Long Walk to Freedom'], '맬컴 엑스 자서전': ['말콤 X의 자서전', 'The Autobiography of Malcolm X'],
+  '스티브 잡스': ['Steve Jobs'], '일론 머스크': ['Elon Musk'], '슈독': ['Shoe Dog', '슈 독'], '거의 모든 것의 역사': ['거의 모든 것의 짧은 역사', 'A Short History of Nearly Everything'],
+  '블루 오션 전략': ['Blue Ocean Strategy'], '성공하는 사람들의 7가지 습관': ['성공하는 사람들의 7가지 습관 30주년 뉴에디션'], '이 땅에 태어나서': ['이 땅에 태어나서 (정주영)'],
   '해리 포터와 마법사의 돌': ['해리 포터'], '지킬 박사와 하이드 씨': ['지킬 박사와 하이드'],
 };
 
@@ -44,8 +50,9 @@ export function readTable(text = readFileSync('data/books.psv', 'utf8')) {
     const [title, author, themeText, reasonText, kinds = ''] = l.split('|');
     const split = s => s.split(',').map(t => t.trim()).filter(Boolean);
     const themes = split(themeText), reasons = Object.fromEntries(reasonText.trim().split(/\s+/).map(r => [r.slice(0, -1), Number(r.at(-1))]));
+    const fiction = !split(kinds).includes('비소설');
     return {
-      title, author: displayTitle(author), themes, reasons, genres: [...split(kinds), ...genresOf(themes, reasons)],
+      title, author: displayTitle(author), themes, reasons, fiction, genres: [...split(kinds), ...(fiction ? genresOf(themes, reasons) : [])],
     };
   });
 }

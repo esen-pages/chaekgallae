@@ -19,6 +19,12 @@ export function getReasons(data, bookId) {
     g.bookId === bookId && g.reasonId === r.id));
 }
 
+/** 이유를 책에 맞는 말로 보여 줄 주제 두 개. 지도에서 아직 안 쓴 주제를 먼저 고른다. */
+export function pickFocus(data, bookId, reasonId, used = new Set()) {
+  const focus = data.groups.find(g => g.bookId === bookId && g.reasonId === reasonId)?.focus ?? [];
+  return [...focus.filter(t => !used.has(t)), ...focus.filter(t => used.has(t))].slice(0, 2);
+}
+
 // 사전 계산된 순서를 유지한다. maxUnconfirmed가 있으면 AI 언급이 확인되지 않은 책의 수를 제한한다.
 export function recommend(data, {bookId, reasonId, mapBookIds = [], history = []}) {
   const group = data.groups.find(g => g.bookId === bookId && g.reasonId === reasonId);
