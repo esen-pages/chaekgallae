@@ -21,7 +21,7 @@ npm run dev            # 로컬 미리보기
 
 ## 데이터 출처
 - 출처 GenRank.com
-- 네이버 책 검색 API (예정)
+- 국립중앙도서관 Open API
 
 ## AI 도구 사용 범위
 <!-- TODO -->
