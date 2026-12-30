@@ -182,7 +182,8 @@ function exposureOf(node) {
   const e = now ?? node.exposure, week = now ? data.weekStart : node.week;
   if (!e || e.status === 'pending') return {short: '판단 보류', week, detail: !e || data.isMock ? 'GenRank 자료를 아직 연결하지 않았어요.'
     : e.cause === 'ambiguous_title' ? '같은 제목의 다른 책과 구분하기 어려워요.' : '장르가 맞는 질문의 답변이 부족해요.'};
-  if (e.status === 'unobserved') return {short: '미관측', week, text: `이번 표본에서 미관측 (AI 답변 ${e.responses}개)`, detail: `${e.scope}에서 셌어요.`};
+  if (e.status === 'unobserved') return {short: '미관측', week, text: `이번 표본에서 미관측 (AI 답변 ${e.responses}개)`,
+    detail: `${e.scope}에서 셌어요.${e.elsewhere ? ' 다른 도서 질문의 답변에는 나왔어요.' : ''}`};
   const rare = e.mentions / e.responses <= 0.1;
   return {short: `언급 ${e.mentions}/${e.responses}`, week, rare, before: `AI 답변 ${e.responses}개 중 `, strong: `${e.mentions}개에서${rare ? '만' : ''}`, after: ' 언급', detail: `${e.scope}에서 셌어요.`};
 }

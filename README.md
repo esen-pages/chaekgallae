@@ -19,7 +19,7 @@ npm run dev            # dist/ 생성 후 로컬 미리보기
 ```
 
 ## 쓴 GenRank API
-도서 질문별 AI 응답과 주간 순위를 씁니다. 호출 경로는 [scripts/sync-genrank.mjs](scripts/sync-genrank.mjs)에 있습니다. (아직 실제 데이터를 연결하지 않았습니다)
+도서 질문별 AI 응답과 주간 순위를 씁니다. 호출 경로는 [scripts/sync-genrank.mjs](scripts/sync-genrank.mjs)에 있습니다.
 
 ## 데이터 출처
 - 출처 GenRank.com

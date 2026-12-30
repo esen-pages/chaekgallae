@@ -14,10 +14,12 @@ const GENRES = [
   ['어린이', /어린이|동화|초등|아이/, /아동|동화|어린이/],
   ['한국', /한국|국내/, /한국|대한민국/],
   ['일본', /일본/, /일본/],
+  ['단편', /단편/, /단편/],
+  ['노벨문학상', /노벨 ?문학상/, /노벨문학상/],
   ['영미', /영미/, /영국|미국/],
 ];
-const FICTION = /소설|문학|동화|SF|추리|스릴러|판타지|미스터리/i;
-const NOT_FICTION = /자기 ?계발|경제|투자|재테크|경영|과학책|교양|에세이|만화|웹툰|웹소설|역사책|문제집|교재|요리|육아/;
+const FICTION = /술술 읽히는|베스트셀러|어린이 책|초등학생 필독서|소설|문학|동화|SF|추리|스릴러|판타지|미스터리/i;
+const NOT_FICTION = /자기 ?계발|경제|투자|재테크|경영|과학책|교양|에세이|만화|웹툰|웹소설|그림책|작가는|역사책|문제집|교재|요리|육아/;
 
 /** 질문이 이름을 댄 장르를 책이 모두 갖고 있으면 관련 질문이다. */
 export function isRelated(text, tags) {
@@ -41,16 +43,17 @@ export function buildExposure({results, rankings, books}) {
     const related = questions.filter(q => isRelated(q.text, book.tags));
     const answers = related.flatMap(q => q.answers);
     const mentions = answers.filter(a => keys.some(k => a.has(k))).length;
-    const ambiguous = [...titleKeys(book.title)].some(k => owners.get(k) > 1 || k.length < 2);
+    const ambiguous = [...titleKeys(book.title)].some(k => owners.get(k) > 1 );
     const cause = ambiguous ? 'ambiguous_title' : answers.length < MIN_RESPONSES ? 'insufficient_sample' : null;
     return {
-      known: !ambiguous && keys.some(k => ranked.has(k) || named.has(k)),
       exposure: {
         status: cause ? 'pending' : mentions ? 'measured' : 'unobserved',
         mentions: cause ? null : mentions,
         responses: answers.length,
         cause,
-        scope: `이 책과 장르가 맞는 소설 질문 ${related.length}개`,
+        scope: `이 책과 갈래가 맞는 도서 질문 ${related.length}개`,
+        // 관련 질문 밖에서 언급된 책을 '한 번도 안 나온 책'처럼 다루지 않기 위한 표시
+        ...(!cause && !mentions && keys.some(k => ranked.has(k) || named.has(k)) && {elsewhere: true}),
       },
     };
   };

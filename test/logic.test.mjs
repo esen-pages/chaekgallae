@@ -25,6 +25,9 @@ test('장르가 맞는 질문만 센다', () => {
   assert(!isRelated('한국 현대 소설 추천해줘', demian.tags));
   assert(!isRelated('SF 소설 입문작은?', demian.tags));
   assert(!isRelated('자기계발서 추천해줘', demian.tags));
+  assert(!isRelated('가장 몰입감 있는 스릴러 작가는?', ['추리']));
+  assert(!isRelated('노벨문학상 받은 작가 작품 추천', ['한국']));
+  assert(isRelated('교과서에 나오는 한국 단편소설 추천해 줘', ['한국', '단편']));
 });
 
 const reply = (...names) => ({status: 'ok', entities: names.map(name => ({name, role: 'answer'}))});
@@ -38,7 +41,7 @@ test('노출도를 응답 단위로 세고 불확실하면 보류한다', () => 
   const of = buildExposure({results, rankings: [{name: '아무도 모르는 책'}], books: [demian, other, ...twin]});
   assert.deepEqual([of(demian).exposure.status, of(demian).exposure.mentions, of(demian).exposure.responses], ['measured', 1, 12]);
   assert.equal(of(other).exposure.status, 'unobserved');
-  assert(of(other).known, '순위에 있으면 알려진 책이다');
+  assert.equal(of(other).exposure.elsewhere, true, '순위에 있으면 다른 질문에서 언급된 책이다');
   assert.equal(of(twin[0]).exposure.cause, 'ambiguous_title');
   const few = buildExposure({results: results.slice(0, 1), rankings: [], books: [demian]});
   assert.deepEqual([few(demian).exposure.cause, few(demian).exposure.mentions], ['insufficient_sample', null]);

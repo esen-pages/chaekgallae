@@ -29,7 +29,7 @@ export function recommend(data, {bookId, reasonId, mapBookIds = [], history = []
   let unconfirmed = 0;
   for (const c of group.candidates) {
     if (excluded.has(c.bookId)) continue;
-    if (c.exposure.status !== 'measured' && unconfirmed++ >= limit) continue;
+    if (c.exposure.status !== 'measured' && !c.exposure.elsewhere && unconfirmed++ >= limit) continue;
     const book = data.books.find(b => b.id === c.bookId);
     if (!book) throw new Error('MISSING_BOOK');
     items.push({...c, book});

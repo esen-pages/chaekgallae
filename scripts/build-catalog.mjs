@@ -22,7 +22,7 @@ function genrank() {
 
 const gen = genrank();
 const table = new Map(readTable().map(b => [b.title, b]));
-const books = json('raw/books.json').map(b => ({...b, ...table.get(b.title), name: displayTitle(b.title)}));
+const books = json('raw/books.json').map(b => ({...b, ...table.get(b.title), tags: [...b.tags, ...table.get(b.title).genres], name: displayTitle(b.title)}));
 if (books.length !== table.size) throw new Error('책 표와 raw/books.json이 다릅니다. npm run collect를 먼저 실행해 주세요.');
 const exposureOf = gen ? buildExposure({...gen, books})
   : () => ({exposure: {status: 'pending', mentions: null, responses: 0, cause: 'insufficient_sample', scope: 'GenRank 자료 연결 전'}});
