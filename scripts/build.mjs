@@ -16,9 +16,9 @@ const social = (title, desc, url, image) => `<link rel="canonical" href="${esc(u
 <meta property="og:type" content="website"><meta property="og:site_name" content="책갈래"><meta property="og:locale" content="ko_KR">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(url)}">
 <meta property="og:image" content="${esc(image)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">`;
-const footer = up => `<footer><a href="${esc(data.genrankUrl)}">출처 GenRank.com</a>${data.weekStart ? `<span>${esc(data.weekStart)} 주</span>` : '<span>GenRank 자료 연결 전</span>'}<a href="${up}about/">추천 방법과 출처</a></footer>`;
+const footer = up => `<footer class="doc-footer"><a href="${esc(data.genrankUrl)}">출처 GenRank.com</a>${data.weekStart ? `<span>${esc(data.weekStart)} 주</span>` : '<span>GenRank 자료 연결 전</span>'}<a href="${up}about/">추천 방법과 출처</a></footer>`;
 const page = ({title, desc, path, up, image, body}) => `<!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="ko" class="doc"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
 ${social(title, desc, SITE + path, SITE + image)}
 <link rel="icon" href="${up}icon.svg"><link rel="stylesheet" href="${up}style.css"></head>
@@ -37,12 +37,12 @@ async function card(file, title, sub) {
   const max = title.length > 16 ? 14 : 9, size = title.length > 16 ? 62 : 92, lines = wrap(title, max);
   const top = 300 - (lines.length - 1) * size * .62;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" font-family="Apple SD Gothic Neo, Noto Sans CJK KR, Noto Sans KR, sans-serif">
-<rect width="1200" height="630" fill="#e9eff3"/>
-<g fill="none" stroke-linecap="round" stroke-width="16"><path d="M800 315C950 315 920 130 1080 130" stroke="#0d6e6a"/><path d="M800 315H1080" stroke="#b52a55"/><path d="M800 315C950 315 920 500 1080 500" stroke="#855f00"/></g>
-<circle cx="800" cy="315" r="34" fill="#1c2540"/><circle cx="1090" cy="130" r="26" fill="#0d6e6a"/><circle cx="1090" cy="315" r="26" fill="#b52a55"/><circle cx="1090" cy="500" r="26" fill="#855f00"/>
-${lines.map((l, i) => `<text x="80" y="${top + i * size * 1.24}" font-size="${size}" font-weight="800" fill="#1c2540">${esc(l)}</text>`).join('')}
-<text x="80" y="${top + lines.length * size * 1.24 - size * .3 + 20}" font-size="34" fill="#55607c">${esc(sub)}</text>
-<text x="80" y="570" font-size="36" font-weight="800" fill="#1c2540">책갈래</text></svg>`;
+<rect width="1200" height="630" fill="#f6f8fa"/>
+<g fill="none" stroke-linecap="round" stroke-width="16"><path d="M800 315C950 315 920 130 1080 130" stroke="#0f6a6b"/><path d="M800 315H1080" stroke="#b04824"/><path d="M800 315C950 315 920 500 1080 500" stroke="#224e9a"/></g>
+<circle cx="800" cy="315" r="34" fill="#0f5c5c"/><circle cx="1090" cy="130" r="26" fill="#0f6a6b"/><circle cx="1090" cy="315" r="26" fill="#b04824"/><circle cx="1090" cy="500" r="26" fill="#224e9a"/>
+${lines.map((l, i) => `<text x="80" y="${top + i * size * 1.24}" font-size="${size}" font-weight="800" fill="#141c26">${esc(l)}</text>`).join('')}
+<text x="80" y="${top + lines.length * size * 1.24 - size * .3 + 20}" font-size="34" fill="#3f4d5e">${esc(sub)}</text>
+<text x="80" y="570" font-size="36" font-weight="800" fill="#141c26">책갈래</text></svg>`;
   await sharp(Buffer.from(svg)).png({palette: true}).toFile(file);
 }
 
@@ -59,7 +59,7 @@ for (const b of data.books) {
     title: `『${b.title}』 다음에 읽을 책 | 책갈래`, desc, path: b.pagePath, up: '../../', image: `og/${b.id}.png`,
     body: `<h1>${esc(b.title)}</h1>${b.author ? `<p>${esc(b.author)}</p>` : ''}
 <p>이 책의 어떤 점이 좋았나요? 좋아한 점에 따라 다음 책이 달라져요.</p>
-<a class="start" href="../../?book=${encodeURIComponent(b.id)}">이 책에서 지도 시작하기</a>
+<a class="start btn-primary" href="../../?book=${encodeURIComponent(b.id)}">이 책에서 지도 시작하기</a>
 ${groups.map(g => `<section><h2>${esc(data.reasons.find(r => r.id === g.reasonId).label)}</h2><ul>${g.candidates.slice(0, 3).map(c => `<li><a href="../../${esc(books.get(c.bookId).pagePath)}">${esc(books.get(c.bookId).title)}</a><br>${esc(c.why + evidence(c.exposure))}</li>`).join('')}</ul></section>`).join('\n')}
 <p><a href="${esc(b.sourceUrl)}">${esc(b.source)}에서 이 책 보기</a></p>`,
   }));
@@ -85,7 +85,7 @@ ${data.maxUnconfirmed ? '<li>너무 낯선 책만 나오지 않도록, 한 번�
 <li><a href="https://ko.wikipedia.org/">한국어 위키백과</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>. 책 분류와 문서 주소를 참고했고, 각 책의 문서는 책 페이지에 연결했어요.</li></ul>
 <h2>개인정보</h2><p>지도와 읽은 책은 이 기기의 브라우저에만 저장돼요. 서버로 보내지 않습니다.</p>`,
 }));
-writeFileSync('dist/404.html', page({title: '페이지를 찾을 수 없어요 | 책갈래', desc: DESC, path: '', up: new URL(SITE).pathname, image: 'og/home.png', body: `<h1>페이지를 찾을 수 없어요</h1><p>주소가 바뀌었거나 이번 주 자료에서 빠진 책이에요.</p><a class="start" href="${new URL(SITE).pathname}">처음으로</a>`}));
+writeFileSync('dist/404.html', page({title: '페이지를 찾을 수 없어요 | 책갈래', desc: DESC, path: '', up: new URL(SITE).pathname, image: 'og/home.png', body: `<h1>페이지를 찾을 수 없어요</h1><p>주소가 바뀌었거나 이번 주 자료에서 빠진 책이에요.</p><a class="start btn-primary" href="${new URL(SITE).pathname}">처음으로</a>`}));
 const urls = ['', 'about/', ...data.books.map(b => b.pagePath)];
 writeFileSync('dist/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${esc(SITE + u)}</loc></url>`).join('')}</urlset>`);
 writeFileSync('dist/robots.txt', `User-agent: *\nAllow: /\nSitemap: ${SITE}sitemap.xml\n`);

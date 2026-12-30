@@ -3,41 +3,73 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {recommend} from '../src/adapter.mjs';
 import * as store from '../src/store.mjs';
-import {layout} from '../src/layout.mjs';
+import {layout, slotsOf} from '../src/layout.mjs';
 
-const data = JSON.parse(readFileSync(new URL('./fixtures/catalog.mock.json', import.meta.url)));
-const ask = (s, bookId, reasonId) => store.addRound(s, recommend(data, {bookId, reasonId, mapBookIds: s.nodes.map(n => n.bookId), history: store.history(s)}));
-const statuses = t => Object.fromEntries(t.children.flatMap(r => r.children).map(b => [b.bookId, b.status]));
+const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url)));
+const data = read('./fixtures/catalog.mock.json');
+const book = id => data.books.find(b => b.id === id);
+const ask = (map, bookId, reasonId) => store.addBranch(map, store.findBook(map, bookId).id,
+  recommend(data, {bookId, reasonId, mapBookIds: store.bookIds(map), history: store.history(map)}));
+const pick = (map, bookId) => store.choose(map, store.findBook(map, bookId).id);
+const statuses = map => Object.fromEntries(Object.values(map.nodes).map(n => [n.bookId, store.status(map, n.id)]));
 
-test('고르지 않은 책이 남고 나중에 골라도 기존 경로가 그대로다', () => {
-  let s = ask(store.start('demian'), 'demian', 'self');
-  assert.deepEqual(new Set(Object.values(statuses(store.tree(s)))), new Set(['candidate']));
-  s = store.choose(s, 'r1', 'wheel');
-  assert.deepEqual(statuses(store.tree(s)), {wheel: 'planned', siddhartha: 'skipped', prince: 'skipped'});
-  s = store.markRead(s, 'wheel');
-  s = ask(s, 'wheel', 'self');
-  assert.deepEqual(store.history(s), [{bookId: 'wheel', reasonId: 'self'}]);
-  const before = s.edges;
-  s = store.choose(s, 'r1', 'prince');
-  assert.deepEqual(s.edges.slice(0, before.length), before);
-  assert.equal(statuses(store.tree(s)).prince, 'planned');
-  assert.equal(store.choose(s, 'r1', 'prince'), s, '이미 담은 책은 다시 담지 않는다');
-  assert.equal(store.choose(s, 'r1', 'gulliver'), s, '추천에 없던 책은 담지 않는다');
+test('고르지 않은 책이 남고 나중에 골라도 기존 길이 그대로다', () => {
+  const first = ask(store.start(book('demian')), 'demian', 'self');
+  assert.deepEqual(statuses(first), {demian: 'read', wheel: 'new', siddhartha: 'new', prince: 'new'});
+  const one = pick(first, 'wheel');
+  assert.deepEqual(statuses(one), {demian: 'read', wheel: 'read', siddhartha: 'unchosen', prince: 'unchosen'});
+  assert.equal(statuses(first).wheel, 'new', '되돌릴 수 있게 이전 지도는 바뀌지 않는다');
+  assert.deepEqual(store.history(one), [{bookId: 'wheel', reasonId: 'self'}]);
+  const two = pick(one, 'prince');
+  assert.deepEqual([statuses(two).wheel, statuses(two).prince, statuses(two).siddhartha], ['read', 'read', 'unchosen']);
+  assert.deepEqual(two.branches, one.branches);
 });
-test('저장하고 다시 열면 고르지 않은 후보까지 그대로다', () => {
+test('접었다 펼치고, 선택을 취소하면 다시 펼쳐진다', () => {
+  let map = pick(ask(store.start(book('demian')), 'demian', 'self'), 'wheel');
+  const branch = store.latestBranch(map);
+  assert.deepEqual(slotsOf(map, branch).map(s => s.type), ['node', 'node', 'node', 'fold']);
+  map = store.fold(map, branch.id, true);
+  assert.deepEqual(slotsOf(map, store.latestBranch(map)).map(s => s.type), ['node', 'more']);
+  map = store.unchoose(map, store.findBook(map, 'wheel').id);
+  assert.deepEqual(slotsOf(map, store.latestBranch(map)).map(s => s.type), ['node', 'node', 'node']);
+  assert.equal(store.unchoose(map, store.ROOT), map, '시작 책은 취소할 수 없다');
+});
+test('저장하고 다시 열면 고르지 않은 책까지 그대로다', () => {
   const box = new Map(), storage = {getItem: k => box.get(k) ?? null, setItem: (k, v) => box.set(k, v)};
-  const s = store.toggleFavorite(ask(store.start('demian'), 'demian', 'self'), 'r1', 'prince');
+  const map = pick(ask(store.start(book('demian')), 'demian', 'self'), 'wheel');
+  const s = {map, liked: store.toggleLike([], store.findBook(map, 'prince'))};
   assert(store.save(storage, s));
-  assert.deepEqual(store.load(storage), s);
-  box.set(store.KEY, '{망가진 값');
-  assert.deepEqual(store.load(storage), store.empty());
+  assert.deepEqual(store.load(storage), JSON.parse(JSON.stringify(s)));
+  assert.deepEqual(store.toggleLike(s.liked, {bookId: 'prince'}), []);
+  for (const bad of ['{망가진 값', 'null', '{"map":{"nodes":{"n1":{}}}}', '{"map":{"seq":3,"nodes":{"n1":{"id":"n1"},"n2":{"id":"n2","parent":"n9"}},"branches":{}}}']) {
+    box.set(store.KEY, bad);
+    assert.deepEqual(store.load(storage), store.empty(), bad);
+  }
   assert.equal(store.save({setItem() { throw new Error('막힘'); }}, s), false);
 });
-test('가지가 많아져도 책이 겹치지 않는다', () => {
-  let n = 0;
-  const book = depth => ({type: 'book', id: 'b' + n++, children: depth ? Array.from({length: 3}, () => ({type: 'reason', id: 'r' + n++, children: Array.from({length: 3}, (_, i) => book(i ? 0 : depth - 1))})) : []});
-  const {nodes} = layout(book(3), x => x.type === 'book' ? {w: 90 + (x.id.length * 23) % 80, h: 44} : {w: 80, h: 30});
-  assert(nodes.length > 60);
-  for (const [i, a] of nodes.entries()) for (const b of nodes.slice(i + 1))
-    assert(Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2, a.node.id + '와 ' + b.node.id);
+test('실제 자료로 지도를 크게 키워도 책이 겹치지 않고 같은 책이 두 번 나오지 않는다', () => {
+  const real = read('../src/catalog.json');
+  let seed = 7, checked = 0;
+  const random = n => (seed = seed * 48271 % 2147483647) % n;
+  for (let round = 0; round < 12; round++) {
+    let map = store.start(real.books[random(real.books.length)]);
+    for (let step = 0; step < 30; step++) {
+      const all = Object.values(map.nodes), n = step % 3 ? all[random(all.length)] : all[0];
+      if (!n.chosen) map = store.choose(map, n.id);
+      const groups = real.groups.filter(g => g.bookId === n.bookId && !store.branchesOf(map, n.id).some(b => b.reasonId === g.reasonId));
+      if (groups.length) {
+        const result = recommend(real, {...groups[random(groups.length)], mapBookIds: store.bookIds(map)});
+        if (result.items.length) map = store.addBranch(map, n.id, result);
+      }
+      const branches = Object.values(map.branches);
+      if (branches.length && step % 5 === 4) { const b = branches[random(branches.length)]; map = store.fold(map, b.id, !b.folded); }
+      const size = k => map.nodes[k] ? {w: k === store.ROOT ? 222 : 192, h: 80 + map.nodes[k].title.length * 3} : {w: 158, h: 46};
+      const placed = layout(map, size), boxes = [{key: store.ROOT, ...placed.nodes[store.ROOT]}, ...Object.values(placed.branches).flatMap(b => b.slots)];
+      for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1))
+        assert(Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2, `${round}/${step} ${a.key} ${b.key}`);
+      checked = Math.max(checked, boxes.length);
+    }
+    assert.equal(new Set(store.bookIds(map)).size, store.bookIds(map).length);
+  }
+  assert(checked > 25, String(checked));
 });

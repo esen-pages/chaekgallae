@@ -45,7 +45,8 @@ const catalog = {
   genrankUrl: 'https://www.genrank.com/ko-kr/c/content-books',
   ...(gen && {maxUnconfirmed: 1}),
   exampleBookIds: EXAMPLES.flatMap(t => books.find(b => b.name === t)?.id ?? []),
-  books: books.map(b => ({id: b.id, title: b.name, author: b.author, coverUrl: null, pagePath: `book/${b.id}/`, source: '한국어 위키백과', sourceUrl: b.url})),
+  books: books.map(b => ({id: b.id, title: b.name, author: b.author, coverUrl: null, pagePath: `book/${b.id}/`, source: '한국어 위키백과', sourceUrl: b.url,
+    themes: b.themes, exposure: b.exposure})),
   reasons: reasons.map(({id, label}) => ({id, label})), groups,
 };
 writeFileSync('src/catalog.json', JSON.stringify(catalog));

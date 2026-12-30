@@ -1,409 +1,569 @@
+// 화면. 스튜디오(제미나이) 디자인을 바탕으로 했고, 지도 상태는 store.mjs, 자리 계산은 layout.mjs가 맡는다.
 import {getReasons, loadCatalog, recommend, searchBooks} from './adapter.mjs';
-import {layout} from './layout.mjs';
+import {curve, layout, slotsOf} from './layout.mjs';
 import * as store from './store.mjs';
 
 const $ = id => document.getElementById(id);
-const still = matchMedia('(prefers-reduced-motion: reduce)');
-const COLORS = 6;
-const COLLAPSE_AFTER = 18; // 지도에 놓인 것이 이보다 많으면 지난 회차의 고르지 않은 책을 접는다.
-let data, state = store.empty(), past = null, books = new Map(), focus = null, open = new Set();
-const view = {x: 0, y: 0, k: 1};
+const MIN_ZOOM = 0.35, MAX_ZOOM = 1.6, MAX_UNDO = 30;
+const still = matchMedia('(prefers-reduced-motion: reduce)'), narrow = matchMedia('(max-width: 767px)');
 
-function el(parent, tag, props = {}, text = '') {
+let data, books = new Map(), {map, liked} = store.empty();
+let undo = [], selected = null, recent = null, placed = null, tab = 'read', option = -1, saveWarned = false;
+const camera = {x: 0, y: 0, zoom: 1};
+
+/* --- 요소 만들기. 외부 글자는 항상 textContent로 넣는다 --- */
+function el(tag, className = '', text = '', onclick) {
   const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : e.setAttribute(k, v);
+  if (className) e.className = className;
   e.textContent = text;
-  parent?.append(e);
+  if (tag === 'button') e.type = 'button';
+  if (onclick) e.addEventListener('click', onclick);
   return e;
 }
-const button = (parent, text, onclick, cls = '') => el(parent, 'button', {type: 'button', class: cls, onclick}, text);
-const localStore = () => { try { return localStorage; } catch { return null; } };
-const reasonLabel = id => data.reasons.find(r => r.id === id)?.label ?? '';
+function svg(tag, attrs) {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  return e;
+}
+function heart(filled, className = '') {
+  const s = svg('svg', {viewBox: '0 0 24 24', width: 16, height: 16, fill: filled ? 'currentColor' : 'none', stroke: 'currentColor',
+    'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: className});
+  s.append(svg('path', {d: 'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z'}));
+  return s;
+}
+const show = (id, on) => $(id).classList.toggle('hidden', !on);
+const color = reasonId => `var(--branch-${reasonId}, var(--accent))`;
+const soft = reasonId => `var(--branch-${reasonId}-soft, var(--accent-soft))`;
+const label = reasonId => data.reasons.find(r => r.id === reasonId)?.label ?? '이어진 책';
 
-function commit(next) {
-  if (next === state) return;
-  past = state;
-  state = next;
-  const ok = store.save(localStore() ?? {setItem() { throw 0; }}, state);
-  $('map-status').textContent = ok ? '' : '이 브라우저에서는 지도가 저장되지 않아요. 창을 닫으면 사라집니다.';
-  draw();
+let toastTimer;
+function toast(text) {
+  $('toast-region').replaceChildren(el('div', 'toast-msg', text));
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast-region').replaceChildren(), 2600);
 }
 
-/* 시작 화면 */
-function showHome() {
-  document.body.dataset.screen = 'home';
-  $('home').hidden = false; $('map').hidden = true;
-  $('resume').hidden = !state.nodes.length;
-  $('query').value = ''; showResults(''); $('query').focus();
+/* --- 상태 바꾸기 --- */
+function persist() {
+  let ok = false;
+  try { ok = store.save(localStorage, {map, liked}); } catch { /* 저장소를 막아 둔 브라우저 */ }
+  if (!ok && !saveWarned) { saveWarned = true; toast('이 브라우저에서는 지도가 저장되지 않아요. 창을 닫으면 사라집니다.'); }
+  const count = new Set([...liked.map(b => b.bookId), ...(map ? Object.values(map.nodes).filter(n => n.chosen).map(n => n.bookId) : [])]).size;
+  $('library-count').textContent = count;
+  show('library-count', count > 0);
+  $('undo-btn').disabled = !undo.length;
 }
-function showResults(query) {
-  const found = query.trim() ? searchBooks(data, query).slice(0, 7) : [];
-  $('results').replaceChildren();
-  for (const [i, b] of found.entries()) {
-    const li = el($('results'), 'li', {role: 'option', id: 'opt-' + i, 'aria-selected': 'false', onclick: () => begin(b.id)});
-    el(li, 'b', {}, b.title); el(li, 'span', {}, b.author);
+function update(next) {
+  if (map) undo = [...undo, {map, selected}].slice(-MAX_UNDO);
+  map = next;
+  persist();
+}
+function performUndo() {
+  const last = undo.pop();
+  if (!last) return;
+  map = last.map;
+  recent = null;
+  persist();
+  if (map.nodes[last.selected]) openPanel(last.selected); else closePanel();
+  toast('이전 단계로 되돌렸어요.');
+}
+
+/* --- 화면 바꾸기 --- */
+function setScreen(name) {
+  for (const s of ['loading', 'error', 'start', 'map']) show(s + '-view', s === name);
+  $('app-header').classList.toggle('is-start', name === 'start');
+  show('new-map-btn', name === 'map');
+  show('header-sample-note', name === 'map' && data?.isMock);
+  if (name !== 'map') closePanel();
+  if (name === 'start') {
+    show('resume-bar', Boolean(map));
+    if (map) $('resume-meta').textContent = `저장된 지도: ${map.nodes[store.ROOT].title}, 책 ${store.bookIds(map).length}권`;
   }
-  $('results').hidden = !found.length;
-  $('query').setAttribute('aria-expanded', String(found.length > 0));
-  $('query').removeAttribute('aria-activedescendant');
-  $('home-status').textContent = query.trim() && !found.length ? '아직 이 책에서 시작하는 지도가 없어요. 아래 책으로 시작해 보세요.' : '';
+}
+
+/* --- 시작 화면과 검색 --- */
+function clearSearch() { $('book-search-input').value = ''; option = -1; renderSearch(); }
+function closeResults() {
+  show('search-results-list', false);
+  $('book-search-input').setAttribute('aria-expanded', 'false');
+  $('book-search-input').removeAttribute('aria-activedescendant');
+}
+function renderSearch() {
+  const input = $('book-search-input'), query = input.value.trim(), list = $('search-results-list');
+  const found = query && data ? searchBooks(data, query) : [];
+  show('search-clear-btn', input.value.length > 0);
+  show('search-feedback', Boolean(query && data && !found.length));
+  if (query && !found.length) $('search-feedback').replaceChildren(
+    el('strong', '', '아직 이 책에서 시작하는 지도가 없어요.'), el('div', '', '다른 제목으로 찾아보거나 아래 책으로 먼저 시작해 보세요.'));
+  list.replaceChildren(...found.map((b, i) => {
+    const e = el('button', 'search-option' + (i === option ? ' is-active' : ''), '', () => begin(b, e));
+    e.id = 'search-opt-' + i;
+    e.tabIndex = -1;
+    e.setAttribute('role', 'option');
+    e.setAttribute('aria-selected', String(i === option));
+    e.append(el('span', 'search-option-title', b.title), el('span', 'search-option-author', b.author));
+    return e;
+  }));
+  if (!found.length) { closeResults(); return found; }
+  show('search-results-list', true);
+  input.setAttribute('aria-expanded', 'true');
+  if (option >= 0) {
+    input.setAttribute('aria-activedescendant', 'search-opt-' + option);
+    list.children[option].scrollIntoView({block: 'nearest'});
+  } else input.removeAttribute('aria-activedescendant');
   return found;
 }
-function moveOption(step) {
-  const items = [...$('results').children];
-  if (!items.length) return;
-  const now = items.findIndex(i => i.getAttribute('aria-selected') === 'true');
-  const next = (now + step + items.length + (now < 0 && step < 0 ? 1 : 0)) % items.length;
-  items.forEach((i, n) => i.setAttribute('aria-selected', String(n === next)));
-  $('query').setAttribute('aria-activedescendant', items[next].id);
-}
-function begin(bookId) {
-  if (state.nodes.length > 1 && !confirmRestart(() => begin(bookId))) return;
-  const from = $('query').getBoundingClientRect();
-  open = new Set(); focus = 'b-' + bookId;
-  state = store.empty();
-  showMap();
-  commit(store.start(bookId));
-  past = null; $('undo').disabled = true;
-  fit(false);
-  ask(bookId);
-  const first = $('canvas').querySelector('.book');
-  if (!still.matches && first?.animate) {
-    const to = first.getBoundingClientRect();
-    first.animate([{translate: `${(from.x + from.width / 2 - to.x - to.width / 2) / view.k}px ${(from.y - to.y) / view.k}px`, scale: '1.4'}, {translate: '0 0', scale: '1'}], {duration: 520, easing: 'cubic-bezier(.2,.8,.2,1)'});
+function searchKey(e) {
+  if (e.isComposing || !data) return; // 한글을 조합하는 중의 Enter는 글자 확정이다
+  const input = $('book-search-input');
+  if (e.key === 'Escape') { option = -1; closeResults(); return; }
+  if (!['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)) return;
+  e.preventDefault();
+  if (!input.value.trim()) return;
+  const found = searchBooks(data, input.value);
+  if (!found.length) { renderSearch(); return; }
+  if (e.key === 'ArrowDown') { option = (option + 1) % found.length; renderSearch(); }
+  else if (e.key === 'ArrowUp') { option = option <= 0 ? found.length - 1 : option - 1; renderSearch(); }
+  else if (found[option] || found.length === 1) begin(found[option] ?? found[0], input);
+  else {
+    renderSearch();
+    const hint = el('div', 'search-dropdown-hint', `여러 권이 검색되었어요(${found.length}권). 아래 목록에서 책을 골라 주세요.`);
+    hint.setAttribute('role', 'alert');
+    $('search-results-list').prepend(hint);
   }
 }
-// 창을 막는 confirm 대신 화면 안에서 확인받는다.
-let allowed = false;
-function confirmRestart(then) {
-  if (allowed) { allowed = false; return true; }
-  const box = $('home').hidden ? openPanel('새 지도를 시작할까요?') : $('home-status');
-  if (box === $('home-status')) box.textContent = '';
-  el(box, 'p', {}, '새로 시작하면 지금 지도는 지워져요.');
-  const row = el(box, 'div', {class: 'actions'});
-  button(row, '지우고 새로 시작', () => { allowed = true; then(); allowed = false; }, 'primary');
-  button(row, '지금 지도 유지', () => { $('home').hidden ? closePanel() : showMap(); });
-  row.firstChild.focus();
-  return false;
+
+function begin(book, source) {
+  if (map && store.bookIds(map).length > 1) {
+    confirmNew(`'${book.title}'에서 새 지도를 시작하면 지금 지도의 가지와 고르지 않은 책이 지워집니다. 관심 도서는 그대로 남습니다.`, () => startMap(book, source));
+  } else startMap(book, source);
+}
+function startMap(book, source) {
+  const from = source?.isConnected ? source.getBoundingClientRect() : null;
+  undo = []; recent = null;
+  map = store.start(book);
+  persist();
+  setScreen('map');
+  selected = store.ROOT;
+  renderMap();
+  clearSearch();
+  const heightRatio = narrow.matches ? 0.32 : 0.46;
+  center(0, 0, 1, false, heightRatio);
+  const ask = () => {
+    if (!map || map.nodes[store.ROOT].bookId !== book.id || $('map-view').classList.contains('hidden')) return;
+    openPanel(store.ROOT);
+    if (!narrow.matches) center(0, 0, 1, true, heightRatio);
+  };
+  if (still.matches || !from?.width) { ask(); return; }
+  // 고른 제목이 지도 한가운데로 날아간다
+  const flyer = el('div', 'flying-title', book.title), view = $('map-viewport').getBoundingClientRect();
+  const x = from.x + from.width / 2, y = from.y + from.height / 2;
+  flyer.style.cssText = `left:${x}px;top:${y}px;transform:translate(-50%,-50%) scale(.95)`;
+  document.body.append(flyer);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    flyer.style.transform = `translate(calc(-50% + ${view.x + view.width / 2 - x}px), calc(-50% + ${view.y + view.height * heightRatio - y}px)) scale(1)`;
+  }));
+  setTimeout(() => { flyer.style.opacity = '0'; setTimeout(() => flyer.remove(), 190); ask(); }, 340);
+}
+function resume() {
+  setScreen('map');
+  renderMap();
+  fitAll(false);
+  if (!Object.keys(map.branches).length) { openPanel(store.ROOT); focusOn(store.ROOT, null, false); }
 }
 
-/* 지도 */
-function showMap() {
-  document.body.dataset.screen = 'map';
-  $('home').hidden = true; $('map').hidden = false;
-  $('home-status').textContent = '';
-  draw();
+/* --- 지도 그리기 --- */
+const STATUS = {read: '선택한 책', unchosen: '고르지 않은 책', new: '새 후보'};
+const statusText = id => id === store.ROOT ? '시작 책' : STATUS[store.status(map, id)];
+
+/** 이번 주 값이 있으면 그것을, 목록에서 빠진 책이면 추천받을 때의 값과 그 주를 쓴다. */
+function exposureOf(node) {
+  const now = books.get(node.bookId)?.exposure;
+  const e = now ?? node.exposure, week = now ? data.weekStart : node.week;
+  if (!e || e.status === 'pending') return {short: '판단 보류', week, detail: !e || data.isMock ? 'GenRank 자료를 아직 연결하지 않았어요.'
+    : e.cause === 'ambiguous_title' ? '같은 제목의 다른 책과 구분하기 어려워요.' : '장르가 맞는 질문의 답변이 부족해요.'};
+  if (e.status === 'unobserved') return {short: '미관측', week, text: `이번 표본에서 미관측 (AI 답변 ${e.responses}개)`, detail: `${e.scope}에서 셌어요.`};
+  const rare = e.mentions / e.responses <= 0.1;
+  return {short: `언급 ${e.mentions}/${e.responses}`, week, rare, before: `AI 답변 ${e.responses}개 중 `, strong: `${e.mentions}개에서${rare ? '만' : ''}`, after: ' 언급', detail: `${e.scope}에서 셌어요.`};
 }
-function visibleTree() {
-  const root = store.tree(state);
-  let count = 0;
-  const walk = n => { count++; n.children.forEach(walk); };
-  if (root) walk(root);
-  const latest = state.rounds.at(-1)?.id;
-  const fold = n => {
-    n.children.forEach(fold);
-    if (n.type !== 'reason') return;
-    const skipped = n.children.filter(c => c.status === 'skipped');
-    if (skipped.length < 2 || open.has(n.id) || n.id === latest && count <= COLLAPSE_AFTER || count <= COLLAPSE_AFTER) return;
-    n.children = n.children.filter(c => c.status !== 'skipped');
-    n.children.push({type: 'more', id: 'more-' + n.id, roundId: n.id, count: skipped.length, children: []});
-  };
-  if (root) fold(root);
-  return root;
+
+/** 굵게 시작해 끝으로 갈수록 가늘어지는 가지 */
+function ribbon(x1, y1, x2, y2, dir, w1, w2) {
+  const left = [], right = [], f = n => n.toFixed(1);
+  for (let i = 0; i <= 26; i++) {
+    const t = i / 26, p = curve(x1, y1, x2, y2, dir, t), len = Math.hypot(p.dx, p.dy) || 1;
+    const half = (w1 + (w2 - w1) * t ** 0.85) / 2, nx = -p.dy / len * half, ny = p.dx / len * half;
+    left.push(`${f(p.x + nx)} ${f(p.y + ny)}`); right.unshift(`${f(p.x - nx)} ${f(p.y - ny)}`);
+  }
+  const tip = f(Math.max(0.8, w2 / 2)), base = f(Math.max(1, w1 / 2));
+  return `M ${left.join(' L ')} A ${tip} ${tip} 0 0 0 ${right.join(' L ')} A ${base} ${base} 0 0 0 ${left[0]} Z`;
 }
-const STATUS = {read: '읽은 책', planned: '읽을 책', candidate: '새 후보', skipped: '고르지 않은 책'};
-function makeNode(n) {
-  if (n.type === 'reason') return el(null, 'span', {class: 'reason'}, reasonLabel(n.reasonId));
-  if (n.type === 'more') return button(null, `고르지 않은 책 ${n.count}권`, () => { open.add(n.roundId); draw(); }, 'more');
-  const b = books.get(n.bookId);
-  const e = button(null, '', () => select(n), 'book ' + n.status);
-  el(e, 'b', {}, b?.title ?? '정보를 찾지 못한 책');
-  if (n.status !== 'candidate') el(e, 'small', {}, STATUS[n.status]);
-  e.setAttribute('aria-label', `${b?.title ?? ''}, ${STATUS[n.status]}`);
+const depth = id => map.nodes[id].parent ? 1 + depth(map.nodes[id].parent) : 0;
+
+function bookCard(id) {
+  const n = map.nodes[id], root = id === store.ROOT, status = store.status(map, id), reasonId = map.branches[n.branch]?.reasonId;
+  const e = el('button', `book-node status-${status}${root ? ' is-root' : ''}${selected === id ? ' is-selected' : ''}${recent && n.branch === recent && !still.matches ? ' node-appear' : ''}`, '', () => openBook(id));
+  if (!root) { e.style.setProperty('--node-accent', color(reasonId)); e.style.setProperty('--node-soft', soft(reasonId)); }
+  const row = el('div', 'node-meta-row'), text = el('span', 'node-status-text', statusText(id));
+  if (!root && status === 'read') text.style.color = color(reasonId);
+  row.append(text);
+  const favorite = store.isLiked(liked, n.bookId);
+  if (favorite) row.append(heart(true, 'node-like-mark'));
+  else if (!data.isMock) row.append(el('span', 'node-mention-hint', exposureOf(n).short));
+  e.append(el('div', 'node-title', n.title), el('div', 'node-author', n.author), row);
+  e.setAttribute('aria-label', [n.title, n.author, statusText(id), favorite && '관심 도서'].filter(Boolean).join(', '));
   return e;
 }
-let current = {nodes: [], box: null}, known = new Set();
-function draw() {
-  const canvas = $('canvas'), root = visibleTree(), made = new Map();
-  const active = document.activeElement?.dataset?.id;
-  canvas.querySelectorAll('.node').forEach(e => e.remove());
-  const make = n => {
-    const e = makeNode(n);
-    e.classList.add('node'); e.dataset.id = n.id;
-    canvas.append(e); made.set(n, e); n.children.forEach(make);
+function setFold(branchId, folded) {
+  recent = null;
+  update(store.fold(map, branchId, folded));
+  renderMap();
+}
+
+function renderMap() {
+  if (!map) return;
+  const layer = $('map-nodes-layer'), edges = $('map-edges-svg'), cards = new Map(), focused = document.activeElement?.dataset?.key;
+  const add = (key, e) => { e.dataset.key = key; cards.set(key, e); };
+  const visit = id => {
+    add(id, bookCard(id));
+    for (const b of store.branchesOf(map, id)) for (const s of slotsOf(map, b)) {
+      if (s.type === 'node') { visit(s.id); continue; }
+      const more = s.type === 'more';
+      const e = el('button', more ? 'collapsed-toggle-btn' : 'fold-unchosen-btn', more ? `고르지 않은 책 ${s.count}권` : '고르지 않은 책 접기', () => setFold(b.id, !more));
+      e.setAttribute('aria-label', `${label(b.reasonId)} 가지의 고르지 않은 책 ${more ? `${s.count}권 펼치기` : '접기'}`);
+      add(s.key, e);
+    }
   };
-  if (root) make(root);
-  current = layout(root, n => ({w: made.get(n).offsetWidth, h: made.get(n).offsetHeight}));
-  const svg = $('links');
-  svg.replaceChildren();
-  const byId = new Map();
-  for (const p of current.nodes) {
-    const e = made.get(p.node);
-    byId.set(p.node.id, p);
-    e.style.left = p.x + 'px'; e.style.top = p.y + 'px';
-    e.dataset.branch = p.branch < 0 ? 'root' : p.branch % COLORS;
-    e.classList.toggle('focus', p.node.id === focus);
-    if (known.size && !known.has(p.node.id)) e.classList.add('new');
+  visit(store.ROOT);
+  layer.replaceChildren(...cards.values());
+  placed = layout(map, key => ({w: cards.get(key).offsetWidth, h: cards.get(key).offsetHeight}));
+  const put = (e, x, y) => { e.style.left = x + 'px'; e.style.top = y + 'px'; };
+  put(cards.get(store.ROOT), 0, 0);
+  edges.replaceChildren();
+
+  for (const b of Object.values(placed.branches)) {
+    const d = depth(b.parent), grow = recent === b.id && !still.matches ? ' edge-grow' : '', side = b.dir === 'right' || b.dir === 'left';
+    const [w1, w2] = [[16, 6], [11.5, 4.8]][d] ?? [8.5, 3.8], sign = b.dir === 'right' || b.dir === 'down' ? 1 : -1;
+    const draw = (tag, attrs) => { const e = svg(tag, attrs); e.style.fill = color(b.reasonId); edges.append(e); };
+    draw('path', {d: ribbon(b.pX, b.pY, b.jX, b.jY, b.dir, w1, w2), class: 'edge-trunk' + grow});
+    draw('circle', {cx: b.jX, cy: b.jY, r: w2 / 2 + 0.6, class: grow});
+    for (const s of b.slots) {
+      put(cards.get(s.key), s.x, s.y);
+      if (s.type === 'fold') continue;
+      const status = s.type === 'more' ? 'unchosen' : store.status(map, s.id);
+      const [from, to] = {unchosen: [Math.max(3.6, w2 * 0.68), 1.5], read: [Math.max(5.8, w2), 2.6], new: [Math.max(4.4, w2 * 0.86), 1.9]}[status];
+      draw('path', {d: ribbon(b.jX, b.jY, side ? s.x - sign * s.w / 2 : s.x, side ? s.y : s.y - sign * s.h / 2, b.dir, from, to),
+        class: 'edge-twig-taper' + (status === 'unchosen' ? ' is-unchosen' : '') + grow});
+    }
+    const name = el('div', 'branch-label', label(b.reasonId));
+    put(name, b.labelX, b.labelY);
+    name.style.color = color(b.reasonId); name.style.backgroundColor = soft(b.reasonId);
+    layer.append(name);
   }
-  known = new Set(byId.keys());
-  for (const {from, to, branch} of current.links) {
-    const s = to.side, x1 = from.x + s * from.w / 2, x2 = to.x - s * to.w / 2, mid = (x1 + x2) / 2;
-    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', `M${x1} ${from.y}C${mid} ${from.y} ${mid} ${to.y} ${x2} ${to.y}`);
-    path.setAttribute('class', to.node.type === 'reason' ? 'limb' : 'twig ' + (to.node.status ?? 'skipped'));
-    path.dataset.branch = branch % COLORS;
-    svg.append(path);
-  }
-  $('undo').disabled = !past;
-  if (active) canvas.querySelector(`[data-id="${CSS.escape(active)}"]`)?.focus({preventScroll: true});
+  if (focused) (cards.get(focused) ?? $('map-viewport')).focus({preventScroll: true});
 }
-function apply(animate = true) {
-  $('canvas').style.transition = animate && !still.matches ? 'transform .35s ease' : 'none';
-  $('canvas').style.transform = `translate(${view.x}px,${view.y}px) scale(${view.k})`;
+
+/* --- 보는 위치 --- */
+function applyCamera(animate) {
+  $('map-world').style.transition = animate && !still.matches ? 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
+  $('map-world').style.transform = `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})`;
+  $('zoom-readout').textContent = Math.round(camera.zoom * 100) + '%';
 }
-/** 아래쪽 패널이 지도를 가리지 않는 영역 */
 function room() {
-  const v = $('view').getBoundingClientRect(), p = $('panel');
-  if (p.hidden) return {w: v.width, h: v.height};
-  const r = p.getBoundingClientRect();
-  return r.width > v.width * .7 ? {w: v.width, h: Math.max(160, r.top - v.top)} : {w: Math.max(200, r.left - v.left), h: v.height};
+  const {width, height} = $('map-viewport').getBoundingClientRect(), panel = $('evidence-panel');
+  return {w: Math.max(200, width - (!narrow.matches && panel.classList.contains('is-open') ? panel.offsetWidth : 0)), h: height};
 }
-function show(boxes, animate, max) {
-  if (!boxes.length) return;
-  const {w, h} = room(), pad = 28;
-  const x0 = Math.min(...boxes.map(b => b.x - b.w / 2)), x1 = Math.max(...boxes.map(b => b.x + b.w / 2));
-  const y0 = Math.min(...boxes.map(b => b.y - b.h / 2)), y1 = Math.max(...boxes.map(b => b.y + b.h / 2));
-  view.k = Math.max(.1, Math.min(max, (w - pad * 2) / (x1 - x0), (h - pad * 2) / (y1 - y0)));
-  view.x = w / 2 - view.k * (x0 + x1) / 2; view.y = h / 2 - view.k * (y0 + y1) / 2;
-  apply(animate);
+function center(x, y, zoom, animate, ratio = 0.5) {
+  const {w, h} = room();
+  Object.assign(camera, {zoom, x: w / 2 - x * zoom, y: h * ratio - y * zoom});
+  applyCamera(animate);
 }
-const fit = (animate = true) => show(current.nodes, animate, 1.15);
-/** 책 하나와 거기서 뻗은 가지에 맞춘다. 좁은 화면에서는 새 가지만 크게 본다. */
-function near(id, animate = true) {
-  const p = current.nodes.find(n => n.node.id === id);
-  if (!p) return fit(animate);
-  const ids = new Set([id]);
-  const add = n => n.children.forEach(c => { ids.add(c.id); if (c.type === 'reason') add(c); });
-  if ($('view').clientWidth > 700) add(p.node); else if (p.node.type === 'reason') add(p.node);
-  show(current.nodes.filter(n => ids.has(n.node.id)), animate, 1.1);
+function fitBounds({minX, maxX, minY, maxY}, animate, min = MIN_ZOOM, pad = narrow.matches ? 24 : 64) {
+  const {w, h} = room(), top = narrow.matches ? 74 : 68, bottom = narrow.matches ? 42 : 84, free = Math.max(160, h - top - bottom);
+  const zoom = Math.max(min, Math.min(1.08, Math.max(160, w - pad * 2) / (maxX - minX), free / (maxY - minY)));
+  Object.assign(camera, {zoom, x: w / 2 - (minX + maxX) / 2 * zoom, y: top + free / 2 - (minY + maxY) / 2 * zoom});
+  applyCamera(animate);
 }
-function zoom(factor, cx, cy) {
-  const r = room(), k = Math.max(.1, Math.min(2.2, view.k * factor));
-  cx ??= r.w / 2; cy ??= r.h / 2;
-  view.x = cx - (cx - view.x) * k / view.k; view.y = cy - (cy - view.y) * k / view.k; view.k = k;
+const fitAll = (animate = true) => placed && fitBounds(placed.bounds, animate, 0.08);
+function focusOn(id, branchId, animate = true) {
+  const n = placed?.nodes[id], b = placed?.branches[branchId];
+  if (!n) return;
+  if (!b) { center(n.x, n.y, narrow.matches ? Math.max(0.86, Math.min(1, camera.zoom)) : Math.max(0.92, camera.zoom), animate, narrow.matches ? 0.2 : 0.48); return; }
+  // 좁은 화면에서는 글자가 읽히게 새 가지만 크게 본다
+  const boxes = narrow.matches ? [...b.slots, {x: b.labelX, y: b.labelY, w: 60, h: 32}] : [n, ...b.slots];
+  fitBounds({minX: Math.min(...boxes.map(s => s.x - s.w / 2)), maxX: Math.max(...boxes.map(s => s.x + s.w / 2)),
+    minY: Math.min(...boxes.map(s => s.y - s.h / 2)), maxY: Math.max(...boxes.map(s => s.y + s.h / 2))}, animate, 0.45, narrow.matches ? 16 : 80);
 }
+function zoomAt(x, y, factor) {
+  const zoom = Math.max(Math.min(MIN_ZOOM, camera.zoom), Math.min(MAX_ZOOM, camera.zoom * factor)), ratio = zoom / camera.zoom;
+  Object.assign(camera, {zoom, x: x - (x - camera.x) * ratio, y: y - (y - camera.y) * ratio});
+  applyCamera(false);
+}
+const zoomCenter = factor => { const {w, h} = room(); zoomAt(w / 2, h / 2, factor); };
 
-/* 패널 */
-function openPanel(title) {
-  const p = $('panel');
-  p.replaceChildren(); p.hidden = false; p.scrollTop = 0;
-  const head = el(p, 'div', {class: 'panel-head'});
-  el(head, 'h2', {}, title);
-  button(head, '닫기', closePanel, 'text');
-  return p;
+/* --- 책 패널: 고르기 전에는 이유와 근거를, 고른 뒤에는 좋았던 점을 먼저 보여 준다 --- */
+function openBook(id) {
+  recent = null;
+  openPanel(id);
+  focusOn(id);
 }
-function closePanel() { $('panel').hidden = true; focus = null; draw(); fit(); $('view').focus({preventScroll: true}); }
+function reveal(bookId) {
+  const n = store.findBook(map, bookId), b = map.branches[n.branch];
+  if (b?.folded) { map = store.fold(map, b.id, false); persist(); }
+  setScreen('map');
+  openBook(n.id);
+}
+const answer = (n, reasonId) => recommend(data, {bookId: n.bookId, reasonId, mapBookIds: store.bookIds(map), history: store.history(map)});
 
-function select(n) {
-  focus = n.id; draw();
-  if (n.status === 'read') ask(n.bookId);
-  else if (n.status === 'planned') planned(n.bookId);
-  else candidate(n.roundId, n.bookId);
-  near(n.id);
-}
-function meta(p, bookId) {
-  const b = books.get(bookId);
-  if (b?.author) el(p, 'p', {class: 'author'}, b.author);
-}
-function ask(bookId) {
-  const title = books.get(bookId)?.title ?? '';
-  const used = new Set(state.rounds.filter(r => r.bookId === bookId).map(r => r.reasonId));
-  const p = openPanel(used.size ? `『${title}』, 다른 점도 좋았나요?` : `『${title}』의 어떤 점이 좋았나요?`);
-  const chips = el(p, 'div', {class: 'chips'});
-  const rest = getReasons(data, bookId).filter(r => !used.has(r.id));
-  for (const r of rest) button(chips, r.label, () => grow(bookId, r.id));
-  if (!rest.length) el(p, 'p', {}, '이 책에서 고를 수 있는 이유를 모두 이어 봤어요. 다른 책에서 이어 가 보세요.');
-  bookLinks(p, bookId);
-}
-function grow(bookId, reasonId) {
-  let result;
-  try {
-    result = recommend(data, {bookId, reasonId, mapBookIds: state.nodes.map(n => n.bookId), history: store.history(state)});
-  } catch {
-    el(openPanel('다시 골라 주세요'), 'p', {}, '이 책과 이유로 이어진 정보를 찾지 못했어요. 다른 이유를 골라 보세요.');
-    return;
+function reasonSection(id) {
+  const n = map.nodes[id], section = el('section', 'panel-reason-section'), used = store.branchesOf(map, id).map(b => b.reasonId);
+  const all = getReasons(data, n.bookId), options = all.filter(r => !used.includes(r.id)).map(r => [r, answer(n, r.id)]).filter(([, a]) => a.items.length);
+  section.append(el('h3', 'panel-reason-title', used.length ? '다른 점도 좋았나요?' : '이 책의 어떤 점이 좋았나요?'));
+  if (!options.length) {
+    section.append(el('div', 'reason-empty', all.length ? '이 책에서 펼칠 수 있는 가지를 모두 펼쳤어요. 다른 책에서 이어 가 보세요.' : '이번 자료에는 이 책에서 이어지는 책이 없어요. 다른 책에서 이어 가 보세요.'));
+    return section;
   }
-  if (!result.items.length) {
-    const p = openPanel('이어질 책이 없어요');
-    el(p, 'p', {}, result.emptyReason === 'all_on_map' ? '이 이유로 이어지는 책은 이미 지도에 모두 있어요.' : '이 이유에 맞는 책을 아직 찾지 못했어요.');
-    button(p, '다른 이유 고르기', () => ask(bookId), 'primary');
-    return;
+  const list = el('div', 'reason-list');
+  for (const [r, result] of options) {
+    const e = el('button', 'reason-choice-btn', '', () => expand(id, result)), left = el('span', 'reason-choice-left');
+    e.style.setProperty('--reason-color', color(r.id));
+    left.append(el('span', 'reason-line-sample'), el('span', '', r.label));
+    e.append(left, el('span', 'reason-choice-count', result.items.length + '권'));
+    e.setAttribute('aria-label', `${r.label}, 후보 ${result.items.length}권`);
+    list.append(e);
   }
-  commit(store.addRound(state, result));
-  const id = state.rounds.at(-1).id;
-  focus = null; draw();
-  const p = openPanel(`‘${reasonLabel(reasonId)}’에서 이어진 책`);
-  el(p, 'p', {}, '마음이 가는 책을 눌러 이유를 확인해 보세요. 고르지 않은 책도 지도에 남아 나중에 다시 고를 수 있어요.');
-  const list = el(p, 'ul', {class: 'list on-map'}); // 휴대폰에서는 지도에 이미 크게 보여서 숨긴다
-  for (const i of result.items) button(el(list, 'li'), i.book.title, () => select({id: id + '-' + i.bookId, status: 'candidate', roundId: id, bookId: i.bookId}));
-  near(id);
+  section.append(list);
+  return section;
 }
-function exposure(p, e, result) {
-  const box = el(p, 'div', {class: 'exposure ' + e.status});
-  const rate = e.mentions / e.responses;
-  el(box, 'strong', {}, e.status === 'measured' ? `AI 답변 ${e.responses}개 중 ${e.mentions}개${rate <= .1 ? '에서만' : '에서'} 언급`
-    : e.status === 'unobserved' ? `이번 표본에서 미관측 (AI 답변 ${e.responses}개)` : 'AI 언급은 판단 보류');
-  if (e.status === 'pending') el(box, 'span', {}, e.cause === 'ambiguous_title' ? '같은 제목의 다른 책과 구분하기 어려워요.' : data.isMock ? 'GenRank 자료를 아직 연결하지 않았어요.' : '장르가 맞는 질문의 답변이 부족해요.');
-  if (e.responses) el(box, 'span', {}, e.scope);
-  const src = el(box, 'span', {});
-  el(src, 'a', {href: result.genrankUrl, target: '_blank', rel: 'noopener'}, '출처 GenRank.com');
-  if (result.weekStart) src.append(`, ${result.weekStart} 주`);
+function whySection(n) {
+  const section = el('section'), line = el('div', 'panel-why-reason'), swatch = el('span', 'panel-why-swatch'), {reasonId} = map.branches[n.branch];
+  line.style.color = swatch.style.backgroundColor = color(reasonId);
+  line.append(swatch, el('span', '', `'${label(reasonId)}' 가지로 이어진 이유`));
+  section.append(line, el('p', 'panel-why', n.why));
+  return section;
 }
-function bookLinks(p, bookId) {
-  const b = books.get(bookId);
-  if (!b) return;
-  const line = el(p, 'p', {class: 'links'});
-  if (!data.isMock) el(line, 'a', {href: './' + b.pagePath}, '책 페이지');
-  if (b.sourceUrl) el(line, 'a', {href: b.sourceUrl, target: '_blank', rel: 'noopener'}, b.source + '에서 보기');
+function link(text, href, outside = true) {
+  const a = el('a', 'genrank-link', text);
+  a.href = href;
+  if (outside) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+  return a;
 }
-const itemOf = (roundId, bookId) => state.rounds.find(r => r.id === roundId)?.result.items.find(i => i.bookId === bookId);
-function heart(row, roundId, bookId, redraw) {
-  const on = state.favorites.some(f => f.bookId === bookId);
-  const b = button(row, on ? '관심 도서에서 빼기' : '관심 도서', () => { commit(store.toggleFavorite(state, roundId, bookId)); redraw(); }, 'heart');
-  b.setAttribute('aria-pressed', String(on));
+function evidenceSection(n) {
+  const box = el('section', 'genrank-box'), e = exposureOf(n), stat = el('div', 'genrank-stat' + (e.rare ? ' is-rare' : ''), e.text ?? e.short), row = el('div', 'genrank-source-row');
+  if (e.strong) stat.replaceChildren(e.before, el('strong', '', e.strong), e.after);
+  row.append(el('span', '', '출처 GenRank.com' + (e.week ? `, ${e.week} 주` : '')), link('원본 보기 ↗', data.genrankUrl));
+  box.append(el('div', 'panel-section-label', 'AI 답변 속 언급'), stat, el('p', 'genrank-detail', e.detail), row);
+  return box;
 }
-function candidate(roundId, bookId) {
-  const round = state.rounds.find(r => r.id === roundId), item = itemOf(roundId, bookId);
-  const p = openPanel(item.book.title);
-  meta(p, bookId);
-  el(p, 'p', {}, item.why);
-  exposure(p, item.exposure, round.result);
-  const row = el(p, 'div', {class: 'actions'});
-  button(row, '읽을 책으로 담기', () => {
-    commit(store.choose(state, roundId, bookId));
-    focus = 'b-' + bookId; draw(); planned(bookId); near(focus);
-  }, 'primary');
-  heart(row, roundId, bookId, () => candidate(roundId, bookId));
-  bookLinks(p, bookId);
-}
-function planned(bookId) {
-  const edge = state.edges.find(e => e.to === bookId), round = state.rounds.find(r => r.id === edge.roundId), item = itemOf(edge.roundId, bookId);
-  const p = openPanel(books.get(bookId)?.title ?? '');
-  meta(p, bookId);
-  el(p, 'p', {}, item.why);
-  exposure(p, item.exposure, round.result);
-  const row = el(p, 'div', {class: 'actions'});
-  button(row, '다 읽었어요', () => { commit(store.markRead(state, bookId)); ask(bookId); near('b-' + bookId); }, 'primary');
-  heart(row, edge.roundId, bookId, () => planned(bookId));
-  bookLinks(p, bookId);
-}
-function lists() {
-  const p = openPanel('내 책');
-  const section = (title, rows, none) => {
-    el(p, 'h3', {}, title);
-    if (!rows.length) return el(p, 'p', {}, none);
-    const ul = el(p, 'ul', {class: 'list'});
-    for (const [bookId, go] of rows) button(el(ul, 'li'), books.get(bookId)?.title ?? '정보를 찾지 못한 책', go);
-  };
-  const by = status => state.nodes.filter(n => n.status === status).map(n => [n.bookId, () => select({id: 'b-' + n.bookId, ...n})]);
-  section('관심 도서', state.favorites.map(f => [f.bookId, () => {
-    const n = state.nodes.find(x => x.bookId === f.bookId);
-    open.add(f.roundId);
-    select(n ? {id: 'b-' + n.bookId, ...n} : {id: f.roundId + '-' + f.bookId, status: 'candidate', ...f});
-  }]), '아직 없어요. 후보 책에서 관심 도서를 눌러 보세요.');
-  section('읽을 책', by('planned'), '아직 담은 책이 없어요.');
-  section('읽은 책', by('read'), '');
-  fit();
+function aboutSection(n) {
+  const b = books.get(n.bookId), section = el('section');
+  if (!b) { section.append(el('p', 'panel-intro', '이번 자료에서 빠진 책이라 추천받을 때의 정보만 보여 드려요.')); return section; }
+  if (b.themes?.length) section.append(el('h3', 'panel-section-label', '이 책의 주제'), el('p', 'panel-intro', b.themes.join(', ')));
+  if (b.sourceUrl) section.append(link(`${b.source}에서 보기 ↗`, b.sourceUrl));
+  return section;
 }
 
-/* 조작 */
-function bind() {
-  $('query').oninput = e => showResults(e.target.value);
-  $('query').onkeydown = e => {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); moveOption(e.key === 'ArrowDown' ? 1 : -1); }
-    if (e.key === 'Escape') showResults('');
-  };
-  $('search').onsubmit = e => {
-    e.preventDefault();
-    if (e.isComposing) return;
-    const picked = $('results').querySelector('[aria-selected=true]');
-    if (picked) return picked.click();
-    const found = showResults($('query').value);
-    if (found.length === 1) begin(found[0].id);
-    else if (found.length) $('home-status').textContent = '책을 하나 골라 주세요.';
-  };
-  for (const b of searchBooks(data, '')) button($('examples'), b.title, () => begin(b.id));
-  $('resume').onclick = () => { showMap(); fit(false); };
-  $('home-link').onclick = showHome;
-  $('undo').onclick = () => { state = past; past = null; focus = null; store.save(localStore() ?? {setItem() { throw 0; }}, state); $('panel').hidden = true; draw(); fit(); };
-  $('fit').onclick = () => fit();
-  $('lists').onclick = lists;
-  $('restart').onclick = () => { if (confirmRestart(() => $('restart').onclick())) { state = store.empty(); past = null; store.save(localStore() ?? {setItem() { throw 0; }}, state); $('panel').hidden = true; showHome(); } };
-  $('zoom-in').onclick = () => { zoom(1.25); apply(); };
-  $('zoom-out').onclick = () => { zoom(.8); apply(); };
+function openPanel(id) {
+  const n = map.nodes[id], root = id === store.ROOT, panel = $('evidence-panel'), inside = panel.contains(document.activeElement);
+  selected = id;
+  renderMap();
+  $('evidence-status').textContent = statusText(id);
+  $('evidence-status').style.color = !root && n.chosen ? color(map.branches[n.branch].reasonId) : 'var(--ink-muted)';
+  $('evidence-title').textContent = n.title;
+  $('evidence-author').textContent = n.author;
+  $('evidence-body').replaceChildren(...[n.chosen && reasonSection(id), !root && whySection(n), evidenceSection(n), aboutSection(n)].filter(Boolean));
+  $('evidence-body').scrollTop = 0;
 
-  const v = $('view'), touches = new Map();
+  const row = el('div', 'panel-action-row'), on = store.isLiked(liked, n.bookId);
+  if (!n.chosen) row.append(el('button', 'btn-primary', '이 책 고르기', () => { recent = null; update(store.choose(map, id)); openPanel(id); }));
+  const like = el('button', 'like-btn', '', () => {
+    liked = store.toggleLike(liked, n);
+    persist();
+    toast(on ? '관심 도서에서 뺐어요.' : '관심 도서에 담았어요.');
+    openPanel(id);
+    $('evidence-footer').querySelector('.like-btn').focus();
+  });
+  if (n.chosen) like.style.flex = '1';
+  like.setAttribute('aria-pressed', String(on));
+  like.append(heart(on), el('span', '', '관심 도서'));
+  row.append(like);
+  if (!root && n.chosen) {
+    const cancel = el('button', 'btn-secondary', '선택 취소', () => { recent = null; update(store.unchoose(map, id)); openPanel(id); toast('선택을 취소했어요.'); });
+    cancel.style.flex = '0 0 auto';
+    row.append(cancel);
+  }
+  $('evidence-footer').replaceChildren(row);
+
+  const opening = !panel.classList.contains('is-open');
+  panel.classList.add('is-open');
+  panel.setAttribute('aria-hidden', 'false');
+  $('sheet-backdrop').classList.toggle('is-open', narrow.matches);
+  if (opening || inside) $('evidence-title').focus({preventScroll: true});
+}
+function closePanel() {
+  const id = selected, panel = $('evidence-panel'), inside = panel.contains(document.activeElement);
+  selected = null;
+  panel.classList.remove('is-open');
+  panel.setAttribute('aria-hidden', 'true');
+  $('sheet-backdrop').classList.remove('is-open');
+  if ($('map-view').classList.contains('hidden')) return;
+  renderMap();
+  if (inside) ($('map-nodes-layer').querySelector(`[data-key="${id}"]`) ?? $('map-viewport')).focus({preventScroll: true});
+}
+function expand(id, result) {
+  update(store.addBranch(map, id, result));
+  recent = store.latestBranch(map).id;
+  if (narrow.matches) closePanel(); else openPanel(id);
+  focusOn(id, recent);
+  const shown = recent;
+  setTimeout(() => { if (recent === shown) recent = null; }, 460);
+}
+
+/* --- 내 책장, 안내, 새 지도 확인 --- */
+let returnTo = null;
+function openLibrary() {
+  if (!data) return;
+  closePanel();
+  returnTo = document.activeElement;
+  renderLibrary();
+  $('library-drawer').classList.add('is-open');
+  $('library-drawer').setAttribute('aria-hidden', 'false');
+  $('sheet-backdrop').classList.add('is-open');
+  $('library-close-btn').focus();
+}
+function closeLibrary() {
+  $('library-drawer').classList.remove('is-open');
+  $('library-drawer').setAttribute('aria-hidden', 'true');
+  $('sheet-backdrop').classList.remove('is-open');
+  returnTo?.focus?.({preventScroll: true});
+}
+function renderLibrary() {
+  const chosen = map ? Object.values(map.nodes).filter(n => n.chosen) : [], list = tab === 'read' ? chosen : liked;
+  $('tab-read').textContent = `선택한 책 ${chosen.length}`;
+  $('tab-liked').textContent = `관심 도서 ${liked.length}`;
+  for (const t of ['read', 'liked']) $('tab-' + t).setAttribute('aria-selected', String(t === tab));
+  $('library-list').replaceChildren(...list.map(b => {
+    const onMap = store.findBook(map, b.bookId), book = books.get(b.bookId);
+    const e = el('button', 'library-item', '', () => { closeLibrary(); if (onMap) reveal(b.bookId); else if (book) begin(book); });
+    const main = el('div', 'library-item-main');
+    main.append(el('div', 'library-item-title', b.title), el('div', 'library-item-sub', b.author));
+    e.append(main, el('span', 'library-item-action', onMap ? '지도에서 보기' : book ? '새 지도 시작' : '이번 자료에 없음'));
+    e.disabled = !onMap && !book;
+    return e;
+  }));
+  if (!list.length) $('library-list').append(el('div', 'drawer-empty', tab === 'read' ? '아직 선택한 책이 없어요. 시작 화면에서 재밌게 읽은 책을 골라 보세요.' : '아직 관심 도서가 없어요. 지도에서 책을 누르고 관심 도서를 눌러 보세요.'));
+}
+function openModal(id, focusId) { returnTo = document.activeElement; show(id, true); $(focusId).focus(); }
+function closeModal(id) { show(id, false); returnTo?.focus?.({preventScroll: true}); }
+let confirmed = null;
+function confirmNew(text, then) {
+  $('confirm-modal-desc').textContent = text;
+  confirmed = then;
+  openModal('confirm-modal', 'confirm-cancel-btn');
+}
+
+/* --- 조작 --- */
+function bindCanvas() {
+  const v = $('map-viewport'), points = new Map();
   let moved = 0, gap = 0;
-  v.onpointerdown = e => { touches.set(e.pointerId, e); moved = 0; gap = 0; };
-  v.onpointermove = e => {
-    const before = touches.get(e.pointerId);
+  const local = (x, y) => { const r = v.getBoundingClientRect(); return [x - r.left, y - r.top]; };
+  v.addEventListener('pointerdown', e => {
+    if (!points.size) moved = 0;
+    points.set(e.pointerId, e); gap = 0;
+  });
+  v.addEventListener('pointermove', e => {
+    const before = points.get(e.pointerId);
     if (!before) return;
-    touches.set(e.pointerId, e);
-    const [a, b] = [...touches.values()], r = v.getBoundingClientRect();
+    points.set(e.pointerId, e);
+    const [a, b] = [...points.values()];
     if (b) {
-      const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-      if (gap) zoom(d / gap, (a.clientX + b.clientX) / 2 - r.left, (a.clientY + b.clientY) / 2 - r.top);
+      const d = Math.max(10, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY));
+      if (gap) zoomAt(...local((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2), d / gap);
       gap = d; moved = 99;
     } else {
-      view.x += e.clientX - before.clientX; view.y += e.clientY - before.clientY;
-      moved += Math.abs(e.clientX - before.clientX) + Math.abs(e.clientY - before.clientY);
+      const dx = e.clientX - before.clientX, dy = e.clientY - before.clientY;
+      moved += Math.abs(dx) + Math.abs(dy);
+      camera.x += dx; camera.y += dy;
     }
-    if (moved > 6) { if (!v.hasPointerCapture(e.pointerId)) v.setPointerCapture(e.pointerId); apply(false); }
-  };
-  v.onpointerup = v.onpointercancel = e => { touches.delete(e.pointerId); gap = 0; };
-  v.addEventListener('click', e => { if (moved > 6) { e.stopPropagation(); e.preventDefault(); } }, true);
-  v.addEventListener('wheel', e => {
-    e.preventDefault();
-    const r = v.getBoundingClientRect();
-    if (e.ctrlKey || e.metaKey) zoom(Math.exp(-e.deltaY / 200), e.clientX - r.left, e.clientY - r.top);
-    else { view.x -= e.deltaX; view.y -= e.deltaY; }
-    apply(false);
-  }, {passive: false});
-  v.onkeydown = e => {
-    const step = {ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60]}[e.key];
-    if (step) { view.x += step[0]; view.y += step[1]; }
-    else if (e.key === '+' || e.key === '=') zoom(1.25);
-    else if (e.key === '-') zoom(.8);
+    if (moved < 6) return;
+    // 책 위에서 끌어도 지도가 움직인다. 끌기로 확인된 뒤에만 포인터를 잡아 두어 누르기를 방해하지 않는다.
+    if (!v.hasPointerCapture(e.pointerId)) v.setPointerCapture(e.pointerId);
+    v.classList.add('is-panning');
+    applyCamera(false);
+  });
+  for (const type of ['pointerup', 'pointercancel']) v.addEventListener(type, e => { points.delete(e.pointerId); gap = 0; if (!points.size) v.classList.remove('is-panning'); });
+  v.addEventListener('click', e => {
+    if (moved >= 6 && e.detail) { e.stopPropagation(); e.preventDefault(); } else if (!e.target.closest('button') && selected) closePanel();
+  }, true);
+  v.addEventListener('wheel', e => { e.preventDefault(); zoomAt(...local(e.clientX, e.clientY), Math.exp(-Math.max(-50, Math.min(50, e.deltaY)) / 400)); }, {passive: false});
+  v.addEventListener('keydown', e => {
+    const step = {ArrowLeft: [64, 0], ArrowRight: [-64, 0], ArrowUp: [0, 64], ArrowDown: [0, -64]}[e.key];
+    if (step) { camera.x += step[0]; camera.y += step[1]; applyCamera(false); }
+    else if (e.key === '+' || e.key === '=') zoomCenter(1.18);
+    else if (e.key === '-') zoomCenter(0.85);
+    else if (e.key === '0') fitAll();
     else return;
-    e.preventDefault(); apply();
-  };
+    e.preventDefault();
+  });
   // 탭 키로 화면 밖의 책에 닿으면 그 책이 보이게 움직인다.
-  v.addEventListener('focusin', e => { v.scrollTo(0, 0); if (e.target.matches('.node:focus-visible')) near(e.target.dataset.id); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('panel').hidden && !$('map').hidden) closePanel(); });
-  addEventListener('resize', () => { if (!$('map').hidden) fit(false); });
+  v.addEventListener('focusin', e => {
+    v.scrollTo(0, 0);
+    if (e.target.matches('.book-node:focus-visible') && !selected) focusOn(e.target.dataset.key);
+  });
+}
+function bind() {
+  const on = (id, fn) => $(id).addEventListener('click', fn);
+  $('book-search-input').addEventListener('input', () => { option = -1; renderSearch(); });
+  $('book-search-input').addEventListener('keydown', searchKey);
+  on('search-clear-btn', () => { clearSearch(); $('book-search-input').focus(); });
+  on('brand-home-btn', () => { if (data) setScreen('start'); });
+  on('retry-load-btn', boot);
+  on('resume-map-btn', resume);
+  on('open-library-btn', openLibrary);
+  on('library-close-btn', closeLibrary);
+  for (const t of ['read', 'liked']) on('tab-' + t, () => { tab = t; renderLibrary(); });
+  on('open-info-btn', () => openModal('info-modal', 'info-close-btn'));
+  for (const id of ['info-close-btn', 'info-ok-btn']) on(id, () => closeModal('info-modal'));
+  on('new-map-btn', () => confirmNew('지금 지도의 가지와 고르지 않은 책이 지워집니다. 관심 도서는 그대로 남습니다.', () => {
+    map = null; undo = []; recent = null;
+    persist(); clearSearch(); setScreen('start'); $('book-search-input').focus();
+  }));
+  on('confirm-cancel-btn', () => closeModal('confirm-modal'));
+  on('confirm-ok-btn', () => { closeModal('confirm-modal'); confirmed(); });
+  for (const id of ['info-modal', 'confirm-modal']) on(id, e => { if (e.target === $(id)) closeModal(id); });
+  on('evidence-close-btn', closePanel);
+  on('sheet-backdrop', () => $('library-drawer').classList.contains('is-open') ? closeLibrary() : closePanel());
+  on('undo-btn', performUndo);
+  on('zoom-in-btn', () => zoomCenter(1.2));
+  on('zoom-out-btn', () => zoomCenter(0.83));
+  on('fit-all-btn', () => fitAll());
+  document.addEventListener('click', e => { if (!e.target.closest('.search-box-wrap')) closeResults(); });
+  document.addEventListener('keydown', e => {
+    // 열린 창 안에서만 탭이 돈다
+    const modal = ['confirm-modal', 'info-modal'].map($).find(m => !m.classList.contains('hidden')) ?? ($('library-drawer').classList.contains('is-open') ? $('library-drawer') : null);
+    if (e.key === 'Tab' && modal) {
+      const items = [...modal.querySelectorAll('button:not(:disabled), a')], edge = e.shiftKey ? items[0] : items.at(-1);
+      if (document.activeElement === edge || !modal.contains(document.activeElement)) { e.preventDefault(); (e.shiftKey ? items.at(-1) : items[0]).focus(); }
+    }
+    if (e.key !== 'Escape') return;
+    if (modal === $('library-drawer')) closeLibrary(); else if (modal) closeModal(modal.id); else if (selected) closePanel();
+  });
+  addEventListener('resize', () => { if (map && !$('map-view').classList.contains('hidden')) selected ? focusOn(selected, null, false) : fitAll(false); });
+  bindCanvas();
 }
 
 async function boot() {
-  $('home-status').textContent = '';
-  const slow = setTimeout(() => { $('home-status').textContent = '책 정보를 불러오고 있어요.'; }, 1000);
-  try { data = await loadCatalog(); } catch {
-    clearTimeout(slow);
-    $('home-status').textContent = '책 정보를 불러오지 못했어요. 인터넷 연결을 확인해 주세요. ';
-    button($('home-status'), '다시 시도', boot);
-    return;
-  }
-  clearTimeout(slow);
-  $('home-status').textContent = '';
+  const slow = setTimeout(() => setScreen('loading'), 400);
+  try { data = await loadCatalog(); } catch { setScreen('error'); return; } finally { clearTimeout(slow); }
   books = new Map(data.books.map(b => [b.id, b]));
-  // 이번 주 자료에서 빠진 책도 지도에 남도록, 저장된 회차에 있는 책 정보를 함께 쓴다.
-  state = store.load(localStore() ?? {getItem: () => null});
-  for (const r of state.rounds) for (const i of r.result.items) if (!books.has(i.bookId)) books.set(i.bookId, i.book);
-  $('mock').hidden = !data.isMock;
-  $('genrank').href = data.genrankUrl;
-  $('week').textContent = data.weekStart ? `${data.weekStart} 주` : '';
-  bind();
-  const wanted = new URLSearchParams(location.search).get('book');
-  if (wanted && books.has(wanted)) { history.replaceState(null, '', location.pathname); if (state.nodes.length) { showMap(); fit(false); } begin(wanted); return; }
-  showHome();
+  try { ({map, liked} = store.load(localStorage)); } catch { /* 저장소를 막아 둔 브라우저 */ }
+  $('example-books-row').replaceChildren(...searchBooks(data, '').map(b => { const e = el('button', 'example-book-btn', b.title, () => begin(b, e)); return e; }));
+  $('start-week').textContent = $('info-data-note').textContent = data.isMock ? '아직 GenRank 자료를 연결하지 않았어요.' : `${data.weekStart} 주 자료예요.`;
+  if (map || liked.length) persist();
+  setScreen('start');
+  const book = books.get(new URLSearchParams(location.search).get('book'));
+  if (book) { history.replaceState(null, '', location.pathname); begin(book); }
+  else if ($('book-search-input').value) renderSearch();
 }
+bind();
 boot();
