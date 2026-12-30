@@ -4,6 +4,8 @@
 
 [GenRank.com 개발·영상 공모전 2027](https://www.genrank.com/ko-kr/contest) 개발 트랙 출품작입니다. 기획은 [PRD.md](PRD.md), 일정은 [docs/ROADMAP.md](docs/ROADMAP.md)에 있습니다.
 
+[로컬 독서 나무 실행 및 검증 방법](docs/LOCAL-TREE.md)
+
 ## 무엇을 하나요
 <!-- TODO -->
 
