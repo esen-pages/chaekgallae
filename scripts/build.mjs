@@ -1,0 +1,92 @@
+// src와 catalog.json으로 dist를 만든다: 앱, 책별 페이지, 공유 이미지, 안내 페이지, 사이트맵.
+import {cpSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import sharp from 'sharp';
+
+const SITE = process.env.SITE_URL ?? 'https://esen-pages.github.io/chaekgallae/';
+const data = JSON.parse(readFileSync('src/catalog.json', 'utf8'));
+const books = new Map(data.books.map(b => [b.id, b]));
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const DESC = '좋아한 점은 이어 가고, 평소 AI 추천에서 놓치기 쉬운 책도 만나 보세요.';
+
+rmSync('dist', {recursive: true, force: true});
+cpSync('src', 'dist', {recursive: true, filter: f => !f.endsWith('.gitkeep')});
+writeFileSync('dist/.nojekyll', '');
+
+const social = (title, desc, url, image) => `<link rel="canonical" href="${esc(url)}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="책갈래"><meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(url)}">
+<meta property="og:image" content="${esc(image)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">`;
+const footer = up => `<footer><a href="${esc(data.genrankUrl)}">출처 GenRank.com</a>${data.weekStart ? `<span>${esc(data.weekStart)} 주</span>` : '<span>GenRank 자료 연결 전</span>'}<a href="${up}about/">추천 방법과 출처</a></footer>`;
+const page = ({title, desc, path, up, image, body}) => `<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
+${social(title, desc, SITE + path, SITE + image)}
+<link rel="icon" href="${up}icon.svg"><link rel="stylesheet" href="${up}style.css"></head>
+<body><main class="page"><a class="brand" href="${up}">책갈래</a>
+${body}
+</main>${footer(up)}</body></html>`;
+
+function wrap(title, max) {
+  const lines = [''];
+  for (const word of title.split(' ').flatMap(w => w.match(new RegExp(`.{1,${max}}`, 'gu')))) {
+    if ((lines.at(-1) + ' ' + word).trim().length > max) lines.push(word); else lines[lines.length - 1] = (lines.at(-1) + ' ' + word).trim();
+  }
+  return lines.length > 3 ? [...lines.slice(0, 2), lines[2] + '…'] : lines;
+}
+async function card(file, title, sub) {
+  const max = title.length > 16 ? 14 : 9, size = title.length > 16 ? 62 : 92, lines = wrap(title, max);
+  const top = 300 - (lines.length - 1) * size * .62;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" font-family="Apple SD Gothic Neo, Noto Sans CJK KR, Noto Sans KR, sans-serif">
+<rect width="1200" height="630" fill="#e9eff3"/>
+<g fill="none" stroke-linecap="round" stroke-width="16"><path d="M800 315C950 315 920 130 1080 130" stroke="#0d6e6a"/><path d="M800 315H1080" stroke="#b52a55"/><path d="M800 315C950 315 920 500 1080 500" stroke="#855f00"/></g>
+<circle cx="800" cy="315" r="34" fill="#1c2540"/><circle cx="1090" cy="130" r="26" fill="#0d6e6a"/><circle cx="1090" cy="315" r="26" fill="#b52a55"/><circle cx="1090" cy="500" r="26" fill="#855f00"/>
+${lines.map((l, i) => `<text x="80" y="${top + i * size * 1.24}" font-size="${size}" font-weight="800" fill="#1c2540">${esc(l)}</text>`).join('')}
+<text x="80" y="${top + lines.length * size * 1.24 - size * .3 + 20}" font-size="34" fill="#55607c">${esc(sub)}</text>
+<text x="80" y="570" font-size="36" font-weight="800" fill="#1c2540">책갈래</text></svg>`;
+  await sharp(Buffer.from(svg)).png({palette: true}).toFile(file);
+}
+
+mkdirSync('dist/og', {recursive: true});
+await card('dist/og/home.png', '좋아한 책에서 뻗어 가는 독서 지도', '최근에 재밌게 읽은 책이 있나요?');
+writeFileSync('dist/index.html', readFileSync('dist/index.html', 'utf8').replace('<link rel="icon"', social('책갈래: 좋아한 책에서 뻗어 가는 독서 지도', DESC, SITE, SITE + 'og/home.png') + '\n<link rel="icon"'));
+
+for (const b of data.books) {
+  const groups = data.groups.filter(g => g.bookId === b.id);
+  const desc = `『${b.title}』을(를) 재밌게 읽었다면? 좋아한 점에 따라 이어지는 다음 책을 만나 보세요.`;
+  const evidence = e => e.status === 'measured' ? ` AI 답변 ${e.responses}개 중 ${e.mentions}개에서 언급됐어요.` : e.status === 'unobserved' ? ` AI 답변 ${e.responses}개에서는 보이지 않았어요.` : '';
+  mkdirSync('dist/' + b.pagePath, {recursive: true});
+  writeFileSync(`dist/${b.pagePath}index.html`, page({
+    title: `『${b.title}』 다음에 읽을 책 | 책갈래`, desc, path: b.pagePath, up: '../../', image: `og/${b.id}.png`,
+    body: `<h1>${esc(b.title)}</h1>${b.author ? `<p>${esc(b.author)}</p>` : ''}
+<p>이 책의 어떤 점이 좋았나요? 좋아한 점에 따라 다음 책이 달라져요.</p>
+<a class="start" href="../../?book=${encodeURIComponent(b.id)}">이 책에서 지도 시작하기</a>
+${groups.map(g => `<section><h2>${esc(data.reasons.find(r => r.id === g.reasonId).label)}</h2><ul>${g.candidates.slice(0, 3).map(c => `<li><a href="../../${esc(books.get(c.bookId).pagePath)}">${esc(books.get(c.bookId).title)}</a><br>${esc(c.why + evidence(c.exposure))}</li>`).join('')}</ul></section>`).join('\n')}
+<p><a href="${esc(b.sourceUrl)}">${esc(b.source)}에서 이 책 보기</a></p>`,
+  }));
+}
+// 이미지 변환은 여러 장을 함께 처리한다.
+for (let i = 0; i < data.books.length; i += 8)
+  await Promise.all(data.books.slice(i, i + 8).map(b => card(`dist/og/${b.id}.png`, b.title, b.author || '이 책에서 이어지는 다음 책')));
+
+mkdirSync('dist/about', {recursive: true});
+writeFileSync('dist/about/index.html', page({
+  title: '추천 방법과 출처 | 책갈래', desc: '책갈래가 책을 고르는 방법, 데이터 출처와 한계를 설명합니다.', path: 'about/', up: '../', image: 'og/home.png',
+  body: `<h1>추천 방법과 출처</h1>
+<h2>책을 고르는 방법</h2><ul>
+<li>소설 ${data.books.length}권의 주제어와 두드러진 점을 AI(Claude)로 정리해 두었어요. 고른 이유가 두드러지고 주제가 많이 겹치는 책부터 찾아요.</li>
+<li>비슷하게 잘 맞는 책끼리는 AI 답변에 덜 나온 책을 앞에 놓아요. 잘 맞는 정도가 크게 다르면 순서를 바꾸지 않아요.</li>
+${data.maxUnconfirmed ? '<li>너무 낯선 책만 나오지 않도록, 한 번에 보여 주는 세 권 중 두 권 이상은 AI 답변에 나온 적이 있는 책으로 골라요.</li>' : ''}</ul>
+<h2>AI 언급 수의 뜻</h2>
+<p>GenRank.com이 매주 여러 AI에게 같은 질문을 하고 모은 답변에서 셌어요. 책과 장르가 맞는 소설 질문만 세고, 한 답변에 여러 번 나와도 한 번으로 셉니다.</p>
+<p>‘미관측’은 이번에 모은 답변에 없었다는 뜻이에요. AI가 절대 추천하지 않는 책이라는 뜻은 아닙니다. 제목이 겹치거나 답변이 적으면 ‘판단 보류’로 표시해요.</p>
+<h2>한계</h2><p>미리 정리한 소설 안에서만 추천하므로 최근 책이나 다른 분야의 책은 없을 수 있어요. 추천 이유는 겹치는 주제어로 자동으로 만든 문장이에요.</p>
+<h2>데이터 출처</h2><ul>
+<li><a href="${esc(data.genrankUrl)}">GenRank.com</a>${data.weekStart ? `, ${esc(data.weekStart)} 주` : ' (연결 전)'}</li>
+<li><a href="https://ko.wikipedia.org/">한국어 위키백과</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>. 책 분류와 문서 주소를 참고했고, 각 책의 문서는 책 페이지에 연결했어요.</li></ul>
+<h2>개인정보</h2><p>지도와 읽은 책은 이 기기의 브라우저에만 저장돼요. 서버로 보내지 않습니다.</p>`,
+}));
+writeFileSync('dist/404.html', page({title: '페이지를 찾을 수 없어요 | 책갈래', desc: DESC, path: '', up: new URL(SITE).pathname, image: 'og/home.png', body: `<h1>페이지를 찾을 수 없어요</h1><p>주소가 바뀌었거나 이번 주 자료에서 빠진 책이에요.</p><a class="start" href="${new URL(SITE).pathname}">처음으로</a>`}));
+const urls = ['', 'about/', ...data.books.map(b => b.pagePath)];
+writeFileSync('dist/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${esc(SITE + u)}</loc></url>`).join('')}</urlset>`);
+writeFileSync('dist/robots.txt', `User-agent: *\nAllow: /\nSitemap: ${SITE}sitemap.xml\n`);
+console.log(`책 페이지 ${data.books.length}개를 dist에 만들었습니다.`);

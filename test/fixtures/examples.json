@@ -1,0 +1,306 @@
+[
+  {
+    "name": "first",
+    "input": {
+      "bookId": "demian",
+      "reasonId": "self",
+      "mapBookIds": [
+        "demian"
+      ],
+      "history": []
+    },
+    "output": {
+      "bookId": "demian",
+      "reasonId": "self",
+      "revision": "mock-01",
+      "isMock": true,
+      "weekStart": "2026-12-27",
+      "genrankUrl": "https://www.genrank.com/ko-kr/c/content-books",
+      "items": [
+        {
+          "bookId": "wheel",
+          "why": "주변의 기대와 자기 목소리 사이에서 고민하는 소년을 따라가요.",
+          "fit": "high",
+          "difficulty": "similar",
+          "exposure": {
+            "status": "unobserved",
+            "mentions": 0,
+            "responses": 36,
+            "cause": null,
+            "scope": "소설 관련 질문 (예시)"
+          },
+          "book": {
+            "id": "wheel",
+            "title": "수레바퀴 아래서",
+            "author": "헤르만 헤세",
+            "coverUrl": null,
+            "pagePath": "books/wheel/",
+            "source": "화면 개발용 예시",
+            "sourceUrl": null
+          }
+        },
+        {
+          "bookId": "siddhartha",
+          "why": "자신의 길을 찾는 여정을 수행자의 시선으로 이어 가요.",
+          "fit": "high",
+          "difficulty": null,
+          "exposure": {
+            "status": "pending",
+            "mentions": null,
+            "responses": 36,
+            "cause": "ambiguous_title",
+            "scope": "소설 관련 질문 (예시)"
+          },
+          "book": {
+            "id": "siddhartha",
+            "title": "싯다르타",
+            "author": "헤르만 헤세",
+            "coverUrl": null,
+            "pagePath": "books/siddhartha/",
+            "source": "화면 개발용 예시",
+            "sourceUrl": null
+          }
+        },
+        {
+          "bookId": "prince",
+          "why": "타인과의 만남을 통해 소중한 것을 발견해요.",
+          "fit": "medium",
+          "difficulty": null,
+          "exposure": {
+            "status": "measured",
+            "mentions": 12,
+            "responses": 36,
+            "cause": null,
+            "scope": "소설 관련 질문 (예시)"
+          },
+          "book": {
+            "id": "prince",
+            "title": "어린 왕자",
+            "author": "앙투안 드 생텍쥐페리",
+            "coverUrl": null,
+            "pagePath": "books/prince/",
+            "source": "화면 개발용 예시",
+            "sourceUrl": null
+          }
+        }
+      ],
+      "emptyReason": null
+    }
+  },
+  {
+    "name": "other_reason",
+    "input": {
+      "bookId": "demian",
+      "reasonId": "world",
+      "mapBookIds": [
+        "demian"
+      ],
+      "history": []
+    },
+    "output": {
+      "bookId": "demian",
+      "reasonId": "world",
+      "revision": "mock-01",
+      "isMock": true,
+      "weekStart": "2026-12-27",
+      "genrankUrl": "https://www.genrank.com/ko-kr/c/content-books",
+      "items": [
+        {
+          "bookId": "gulliver",
+          "why": "낯선 사회와 마주하며 익숙한 가치관을 의심해요.",
+          "fit": "high",
+          "difficulty": "similar",
+          "exposure": {
+            "status": "pending",
+            "mentions": null,
+            "responses": 3,
+            "cause": "insufficient_sample",
+            "scope": "소설 관련 질문 (예시)"
+          },
+          "book": {
+            "id": "gulliver",
+            "title": "걸리버 여행기",
+            "author": "조너선 스위프트",
+            "coverUrl": null,
+            "pagePath": "books/gulliver/",
+            "source": "화면 개발용 예시",
+            "sourceUrl": null
+          }
+        },
+        {
+          "bookId": "prince",
+          "why": "다양한 행성에서 만난 사람들을 통해 삶의 기준을 돌아봐요.",
+          "fit": "high",
+          "difficulty": null,
+          "exposure": {
+            "status": "measured",
+            "mentions": 12,
+            "responses": 36,
+            "cause": null,
+            "scope": "소설 관련 질문 (예시)"
+          },
+          "book": {
+            "id": "prince",
+            "title": "어린 왕자",
+            "author": "앙투안 드 생텍쥐페리",
+            "coverUrl": null,
+            "pagePath": "books/prince/",
+            "source": "화면 개발용 예시",
+            "sourceUrl": null
+          }
+        }
+      ],
+      "emptyReason": null
+    }
+  },
+  {
+    "name": "next",
+    "input": {
+      "bookId": "wheel",
+      "reasonId": "self",
+      "mapBookIds": [
+        "wheel",
+        "demian"
+      ],
+      "history": [
+        {
+          "bookId": "wheel",
+          "reasonId": "self"
+        }
+      ]
+    },
+    "output": {
+      "bookId": "wheel",
+      "reasonId": "self",
+      "revision": "mock-01",
+      "isMock": true,
+      "weekStart": "2026-12-27",
+      "genrankUrl": "https://www.genrank.com/ko-kr/c/content-books",
+      "items": [
+        {
+          "bookId": "siddhartha",
+          "why": "정해진 길을 벗어나 스스로 답을 찾는 인물을 만나요.",
+          "fit": "high",
+          "difficulty": "similar",
+          "exposure": {
+            "status": "pending",
+            "mentions": null,
+            "responses": 36,
+            "cause": "ambiguous_title",
+            "scope": "소설 관련 질문 (예시)"
+          },
+          "book": {
+            "id": "siddhartha",
+            "title": "싯다르타",
+            "author": "헤르만 헤세",
+            "coverUrl": null,
+            "pagePath": "books/siddhartha/",
+            "source": "화면 개발용 예시",
+            "sourceUrl": null
+          }
+        }
+      ],
+      "emptyReason": null
+    }
+  },
+  {
+    "name": "pending",
+    "input": {
+      "bookId": "demian",
+      "reasonId": "world",
+      "mapBookIds": [
+        "demian",
+        "prince"
+      ],
+      "history": []
+    },
+    "output": {
+      "bookId": "demian",
+      "reasonId": "world",
+      "revision": "mock-01",
+      "isMock": true,
+      "weekStart": "2026-12-27",
+      "genrankUrl": "https://www.genrank.com/ko-kr/c/content-books",
+      "items": [
+        {
+          "bookId": "gulliver",
+          "why": "낯선 사회와 마주하며 익숙한 가치관을 의심해요.",
+          "fit": "high",
+          "difficulty": "similar",
+          "exposure": {
+            "status": "pending",
+            "mentions": null,
+            "responses": 3,
+            "cause": "insufficient_sample",
+            "scope": "소설 관련 질문 (예시)"
+          },
+          "book": {
+            "id": "gulliver",
+            "title": "걸리버 여행기",
+            "author": "조너선 스위프트",
+            "coverUrl": null,
+            "pagePath": "books/gulliver/",
+            "source": "화면 개발용 예시",
+            "sourceUrl": null
+          }
+        }
+      ],
+      "emptyReason": null
+    }
+  },
+  {
+    "name": "no_match",
+    "input": {
+      "bookId": "wheel",
+      "reasonId": "world",
+      "mapBookIds": [
+        "wheel",
+        "demian"
+      ],
+      "history": [
+        {
+          "bookId": "wheel",
+          "reasonId": "self"
+        }
+      ]
+    },
+    "output": {
+      "bookId": "wheel",
+      "reasonId": "world",
+      "revision": "mock-01",
+      "isMock": true,
+      "weekStart": "2026-12-27",
+      "genrankUrl": "https://www.genrank.com/ko-kr/c/content-books",
+      "items": [],
+      "emptyReason": "no_match"
+    }
+  },
+  {
+    "name": "all_on_map",
+    "input": {
+      "bookId": "wheel",
+      "reasonId": "self",
+      "mapBookIds": [
+        "wheel",
+        "demian",
+        "siddhartha"
+      ],
+      "history": [
+        {
+          "bookId": "wheel",
+          "reasonId": "self"
+        }
+      ]
+    },
+    "output": {
+      "bookId": "wheel",
+      "reasonId": "self",
+      "revision": "mock-01",
+      "isMock": true,
+      "weekStart": "2026-12-27",
+      "genrankUrl": "https://www.genrank.com/ko-kr/c/content-books",
+      "items": [],
+      "emptyReason": "all_on_map"
+    }
+  }
+]

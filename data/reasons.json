@@ -1,0 +1,12 @@
+[
+  {"id": "self", "label": "나를 찾는 과정"},
+  {"id": "growth", "label": "성장과 청춘"},
+  {"id": "mind", "label": "흔들리는 마음"},
+  {"id": "love", "label": "사랑과 관계"},
+  {"id": "society", "label": "사회를 보는 시선"},
+  {"id": "world", "label": "낯선 세계"},
+  {"id": "mystery", "label": "수수께끼와 반전"},
+  {"id": "history", "label": "시대와 역사"},
+  {"id": "life", "label": "삶과 죽음"},
+  {"id": "adventure", "label": "모험과 여행"}
+]

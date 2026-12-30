@@ -1,0 +1,93 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {displayTitle, isBook, readTable, titleKeys} from '../scripts/lib/books.mjs';
+import {buildExposure, isRelated} from '../scripts/lib/exposure.mjs';
+import {TIE, fitness, order} from '../scripts/lib/rank.mjs';
+import {getReasons, recommend, searchBooks} from '../src/adapter.mjs';
+
+const fixture = f => JSON.parse(readFileSync(new URL('./fixtures/' + f, import.meta.url)));
+const demian = {title: '데미안', en: 'Demian', tags: ['1919년 소설', '독일 소설', '성장소설', '철학 소설', '헤르만 헤세의 소설'], intro: '소설'};
+
+test('책과 책이 아닌 문서를 구분한다', () => {
+  assert(isBook(demian));
+  assert(!isBook({title: '한강', intro: '소설가', tags: ['대한민국의 소설가']}));
+  assert(!isBook({title: '셜록 홈즈 시리즈', intro: '연작', tags: ['추리 소설']}));
+  assert(isBook({title: '아몬드 (소설)', intro: '장편', tags: ['대한민국의 장편 소설', '영화화된 소설']}));
+});
+test('화면용 제목과 비교용 제목을 만든다', () => {
+  assert.equal(displayTitle('이방인 (소설)'), '이방인');
+  assert(titleKeys('오만과 편견 (제인 오스틴 소설)').has('오만과편견'));
+  assert(titleKeys('노르웨이의 숲: 상실의 시대').has('노르웨이의숲'));
+});
+test('장르가 맞는 질문만 센다', () => {
+  assert(isRelated('역대 최고의 소설은?', demian.tags));
+  assert(!isRelated('한국 현대 소설 추천해줘', demian.tags));
+  assert(!isRelated('SF 소설 입문작은?', demian.tags));
+  assert(!isRelated('자기계발서 추천해줘', demian.tags));
+});
+
+const reply = (...names) => ({status: 'ok', entities: names.map(name => ({name, role: 'answer'}))});
+const results = [
+  {question: {text: '최고의 소설은?'}, responses: [reply('데미안', '데미안'), ...Array(5).fill(reply('돈키호테')), {status: 'failed', entities: []}]},
+  {question: {text: '고전 문학 추천'}, responses: Array(6).fill(reply('돈키호테'))},
+];
+test('노출도를 응답 단위로 세고 불확실하면 보류한다', () => {
+  const other = {title: '아무도 모르는 책', tags: ['독일 소설']};
+  const twin = [{title: '이방인 (소설)', tags: []}, {title: '이방인 (다른 소설)', tags: []}];
+  const of = buildExposure({results, rankings: [{name: '아무도 모르는 책'}], books: [demian, other, ...twin]});
+  assert.deepEqual([of(demian).exposure.status, of(demian).exposure.mentions, of(demian).exposure.responses], ['measured', 1, 12]);
+  assert.equal(of(other).exposure.status, 'unobserved');
+  assert(of(other).known, '순위에 있으면 알려진 책이다');
+  assert.equal(of(twin[0]).exposure.cause, 'ambiguous_title');
+  const few = buildExposure({results: results.slice(0, 1), rankings: [], books: [demian]});
+  assert.deepEqual([few(demian).exposure.cause, few(demian).exposure.mentions], ['insufficient_sample', null]);
+});
+
+const cand = (id, fit, mentions, author = id) => ({id, author, fit, exposure: {status: 'measured', mentions, responses: 12}});
+test('비슷하게 맞을 때만 노출이 낮은 책이 앞선다', () => {
+  assert.deepEqual(order([cand('자주', 2, 6), cand('드물게', 1.9, 1)]).map(c => c.id), ['드물게', '자주']);
+  assert.deepEqual(order([cand('딱맞음', 2 + TIE, 6), cand('덜맞음', 1.9, 0)]).map(c => c.id), ['딱맞음', '덜맞음']);
+  assert.equal(order([cand('안맞음', 0.1, 0)]).length, 0);
+  assert.deepEqual(order([cand('a', 3, 1, '헤세'), cand('b', 2.9, 1, '헤세'), cand('c', 2, 1)]).map(c => c.id), ['a', 'c', 'b']);
+});
+
+test('연동 v1 예시와 결과가 같다', () => {
+  const data = fixture('catalog.mock.json');
+  assert.equal(searchBooks(data, '데 미 안')[0].id, 'demian');
+  assert.deepEqual(getReasons(data, 'demian').map(r => r.id), ['self', 'world']);
+  for (const {input, output} of fixture('examples.json')) assert.deepEqual(recommend(data, input), output);
+});
+test('언급이 확인되지 않은 책은 세 권 중 한 권까지만 넣는다', () => {
+  const data = {...fixture('catalog.mock.json'), maxUnconfirmed: 1};
+  const {items} = recommend(data, {bookId: 'demian', reasonId: 'self', mapBookIds: ['demian']});
+  assert.deepEqual(items.map(i => i.bookId), ['wheel', 'prince', 'alice']);
+});
+
+test('책 표에 빠지거나 잘못 적은 값이 없다', () => {
+  const table = readTable(readFileSync(new URL('../data/books.psv', import.meta.url), 'utf8'));
+  const ids = new Set(JSON.parse(readFileSync(new URL('../data/reasons.json', import.meta.url))).map(r => r.id));
+  assert.equal(new Set(table.map(b => b.title)).size, table.length);
+  for (const b of table) {
+    assert(b.themes.length >= 2 && b.themes.every(Boolean), b.title);
+    assert(Object.keys(b.reasons).length, b.title);
+    for (const [id, n] of Object.entries(b.reasons)) assert(ids.has(id) && (n === 2 || n === 3), b.title + id);
+  }
+});
+test('이유가 두드러지고 주제가 겹치는 책이 더 잘 맞는다', () => {
+  const book = (themes, reasons) => ({themes, reasons});
+  const a = book(['자아', '방황'], {self: 3}), near = book(['자아', '방황'], {self: 3}), far = book(['바다', '전쟁'], {self: 3}), other = book(['자아', '방황'], {love: 3});
+  const fit = fitness([a, near, far, other]);
+  assert(fit(a, near, 'self').fit > fit(a, far, 'self').fit);
+  assert.equal(fit(a, other, 'self').fit, 0);
+  assert.deepEqual(fit(a, near, 'self').shared.sort(), ['방황', '자아']);
+});
+test('배포할 자료는 어느 책에서 골라도 끊기지 않는다', () => {
+  const data = JSON.parse(readFileSync(new URL('../src/catalog.json', import.meta.url)));
+  assert(data.exampleBookIds.length >= 3);
+  for (const b of data.books) {
+    const reasons = getReasons(data, b.id);
+    assert(reasons.length, b.title);
+    for (const r of reasons) assert(recommend(data, {bookId: b.id, reasonId: r.id}).items.length === 3, b.title + r.label);
+  }
+});

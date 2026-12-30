@@ -1,0 +1,52 @@
+// 책 표, 위키백과 정보, GenRank 자료를 합쳐 화면이 읽을 src/catalog.json을 만든다.
+// GenRank 원본 응답은 결과에 넣지 않는다.
+import {existsSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
+import {displayTitle, readTable} from './lib/books.mjs';
+import {buildExposure} from './lib/exposure.mjs';
+import {HIGH_FIT, fitness, order} from './lib/rank.mjs';
+
+const json = f => JSON.parse(readFileSync(f, 'utf8'));
+const EXAMPLES = ['데미안', '채식주의자', '1984', '오만과 편견'];
+
+function genrank() {
+  const root = 'raw/genrank';
+  const day = existsSync(root) && readdirSync(root).sort().at(-1);
+  if (!day) return null;
+  const files = readdirSync(`${root}/${day}`);
+  const read = prefix => files.filter(f => f.startsWith(prefix)).map(f => json(`${root}/${day}/${f}`));
+  const results = read('results-').flatMap(d => d.results), ranks = read('rank-');
+  const weeks = new Set([...results.filter(r => r.responses.length).map(r => r.week_start), ...ranks.map(r => r.week_start)]);
+  if (weeks.size !== 1 || ranks.flatMap(r => r.rankings).length !== ranks[0].total) throw new Error('GenRank 자료의 주차가 섞였거나 일부가 빠졌습니다. 폴더를 비우고 다시 받아 주세요.');
+  return {results, rankings: ranks.flatMap(r => r.rankings), week: [...weeks][0]};
+}
+
+const gen = genrank();
+const table = new Map(readTable().map(b => [b.title, b]));
+const books = json('raw/books.json').map(b => ({...b, ...table.get(b.title), name: displayTitle(b.title)}));
+if (books.length !== table.size) throw new Error('책 표와 raw/books.json이 다릅니다. npm run collect를 먼저 실행해 주세요.');
+const exposureOf = gen ? buildExposure({...gen, books})
+  : () => ({exposure: {status: 'pending', mentions: null, responses: 0, cause: 'insufficient_sample', scope: 'GenRank 자료 연결 전'}});
+for (const b of books) b.exposure = exposureOf(b).exposure;
+
+const reasons = json('data/reasons.json'), measure = fitness(books), groups = [];
+const why = (shared, label) => shared.length
+  ? `${shared.slice(0, 3).map(t => `‘${t}’`).join(', ')} 같은 주제가 두 책에 함께 나와요.`
+  : `겹치는 주제는 적지만 ‘${label}’ 면이 두드러진 책이에요.`;
+for (const b of books) for (const {id: reasonId, label} of reasons) {
+  if (!b.reasons[reasonId]) continue;
+  const candidates = order(books.filter(c => c !== b).map(c => ({id: c.id, author: c.author, exposure: c.exposure, ...measure(b, c, reasonId)})));
+  if (candidates.length < 3) throw new Error(`후보 부족: ${b.name} / ${label}`);
+  groups.push({bookId: b.id, reasonId, candidates: candidates.map(c => ({
+    bookId: c.id, why: why(c.shared, label), fit: c.fit >= HIGH_FIT ? 'high' : 'medium', difficulty: null, exposure: c.exposure}))});
+}
+
+const catalog = {
+  schemaVersion: 1, isMock: !gen, revision: new Date().toISOString().slice(0, 10), weekStart: gen?.week ?? null,
+  genrankUrl: 'https://www.genrank.com/ko-kr/c/content-books',
+  ...(gen && {maxUnconfirmed: 1}),
+  exampleBookIds: EXAMPLES.flatMap(t => books.find(b => b.name === t)?.id ?? []),
+  books: books.map(b => ({id: b.id, title: b.name, author: b.author, coverUrl: null, pagePath: `book/${b.id}/`, source: '한국어 위키백과', sourceUrl: b.url})),
+  reasons: reasons.map(({id, label}) => ({id, label})), groups,
+};
+writeFileSync('src/catalog.json', JSON.stringify(catalog));
+console.log(`책 ${books.length}권, 추천 묶음 ${groups.length}개, GenRank ${gen ? gen.week : '연결 전'}`);
