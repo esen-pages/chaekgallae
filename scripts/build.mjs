@@ -11,7 +11,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const DESC = '좋아한 점은 이어 가고, 평소 AI 추천에서 놓치기 쉬운 책도 만나 보세요.';
 
 rmSync('dist', {recursive: true, force: true});
-cpSync('src', 'dist', {recursive: true, filter: f => !f.endsWith('.gitkeep')});
+cpSync('src', 'dist', {recursive: true});
 writeFileSync('dist/.nojekyll', '');
 
 const social = (title, desc, url, image) => `<link rel="canonical" href="${esc(url)}">

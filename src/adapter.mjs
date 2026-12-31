@@ -7,7 +7,8 @@ export async function loadCatalog(url = new URL('./catalog.json', import.meta.ur
   return data;
 }
 
-const normalize = s => s.normalize('NFKC').toLowerCase().replace(/\s+/gu, '');
+/** 띄어쓰기와 대소문자를 무시하고 견줄 때 쓴다. */
+export const normalize = s => s.normalize('NFKC').toLowerCase().replace(/\s+/gu, '');
 export function searchBooks(data, query) {
   const q = normalize(query);
   if (!q) return data.exampleBookIds.map(id => data.books.find(b => b.id === id));

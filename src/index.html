@@ -8,6 +8,11 @@
 <meta name="theme-color" content="#F6F8FA">
 <link rel="icon" href="./icon.svg">
 <link rel="stylesheet" href="./style.css">
+<link rel="modulepreload" href="./adapter.mjs">
+<link rel="modulepreload" href="./store.mjs">
+<link rel="modulepreload" href="./layout.mjs">
+<link rel="modulepreload" href="./words.mjs">
+<link rel="preload" href="./catalog.json" as="fetch" crossorigin>
 <script type="module" src="./app.mjs"></script>
 </head>
 <body>
@@ -55,7 +60,7 @@
 <main id="error-view" class="full-state hidden" role="alert">
   <div class="state-card">
     <h1 class="state-title">데이터를 불러오지 못했어요</h1>
-    <p id="error-detail" class="state-desc">
+    <p class="state-desc">
       인터넷 연결을 확인한 뒤 다시 시도해 주세요.
     </p>
     <button id="retry-load-btn" class="btn-primary" type="button">다시 시도</button>
@@ -240,6 +245,8 @@
       <span>전체 보기</span>
     </button>
   </div>
+
+  <a class="map-source" href="https://www.genrank.com/ko-kr/c/content-books" target="_blank" rel="noopener noreferrer">출처 GenRank.com</a>
 </main>
 
 <!-- Backdrop for drawers -->

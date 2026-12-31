@@ -1,5 +1,5 @@
 // 화면. 스튜디오(제미나이) 디자인을 바탕으로 했고, 지도 상태는 store.mjs, 자리 계산은 layout.mjs가 맡는다.
-import {getReasons, loadCatalog, pickFocus, points, recommend, searchBooks} from './adapter.mjs';
+import {getReasons, loadCatalog, normalize, pickFocus, points, recommend, searchBooks} from './adapter.mjs';
 import {joinWords} from './words.mjs';
 import {curve, layout, slotsOf} from './layout.mjs';
 import * as store from './store.mjs';
@@ -124,7 +124,7 @@ function searchKey(e) {
   if (!input.value.trim()) return;
   const found = searchBooks(data, input.value);
   if (!found.length) { renderSearch(); return; }
-  const plain = s => s.normalize('NFKC').toLowerCase().replace(/\s/g, ''), same = found.filter(b => plain(b.title) === plain(input.value));
+  const same = found.filter(b => normalize(b.title) === normalize(input.value));
   const exact = same.length === 1 ? same[0] : null; // 제목을 끝까지 적었으면 다시 고르게 하지 않는다
   if (e.key === 'ArrowDown') { option = (option + 1) % found.length; renderSearch(); }
   else if (e.key === 'ArrowUp') { option = option <= 0 ? found.length - 1 : option - 1; renderSearch(); }
@@ -184,12 +184,12 @@ const statusText = id => id === store.ROOT ? '시작 책' : STATUS[store.status(
 function exposureOf(node) {
   const now = books.get(node.bookId)?.exposure;
   const e = now ?? node.exposure, week = now ? data.weekStart : node.week;
-  if (!e || e.status === 'pending') return {short: '판단 보류', week, detail: !e || data.isMock ? 'GenRank 자료를 아직 연결하지 않았어요.'
+  if (!e || e.status === 'pending') return {text: '판단 보류', week, detail: !e || data.isMock ? 'GenRank 자료를 아직 연결하지 않았어요.'
     : e.cause === 'ambiguous_title' ? '같은 제목의 다른 책과 구분하기 어려워요.' : '장르가 맞는 질문의 답변이 부족해요.'};
-  if (e.status === 'unobserved') return {short: '답변에 없음', week, text: `이번 AI 답변 ${e.responses}개에는 없던 책`,
+  if (e.status === 'unobserved') return {week, text: `이번 AI 답변 ${e.responses}개에는 없던 책`,
     detail: `${e.scope}에서 셌어요.${e.elsewhere ? ' 다른 도서 질문의 답변에는 나왔어요.' : ' AI가 아예 추천하지 않는다는 뜻은 아니에요.'}`};
   const rare = e.mentions / e.responses <= 0.1;
-  return {short: `언급 ${e.mentions}/${e.responses}`, week, rare, before: `AI 답변 ${e.responses}개 중 `, strong: `${e.mentions}개에서${rare ? '만' : ''}`, after: ' 언급', detail: `${e.scope}에서 셌어요.`};
+  return {week, rare, before: `AI 답변 ${e.responses}개 중 `, strong: `${e.mentions}개에서${rare ? '만' : ''}`, after: ' 언급', detail: `${e.scope}에서 셌어요.`};
 }
 
 /** 굵게 시작해 끝으로 갈수록 가늘어지는 가지 */
@@ -396,7 +396,7 @@ function link(text, href, outside = true) {
   return a;
 }
 function evidenceSection(n) {
-  const box = el('section', 'genrank-box'), e = exposureOf(n), stat = el('div', 'genrank-stat' + (e.rare ? ' is-rare' : ''), e.text ?? e.short), row = el('div', 'genrank-source-row');
+  const box = el('section', 'genrank-box'), e = exposureOf(n), stat = el('div', 'genrank-stat' + (e.rare ? ' is-rare' : ''), e.text), row = el('div', 'genrank-source-row');
   if (e.strong) stat.replaceChildren(e.before, el('strong', '', e.strong), e.after);
   row.append(el('span', '', '출처 GenRank.com' + (e.week ? `, ${e.week} 주` : '')), link('원본 보기 ↗', data.genrankUrl));
   box.append(el('div', 'panel-section-label', 'AI 답변 속 언급'), stat, el('p', 'genrank-detail', e.detail), row);

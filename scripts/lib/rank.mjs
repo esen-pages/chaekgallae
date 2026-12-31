@@ -1,13 +1,12 @@
 // 후보 순서 정하기. 취향이 먼저이고, 비슷하게 맞는 책끼리만 AI 노출도가 순서를 바꾼다.
 import {spread} from '../../src/adapter.mjs';
 
-export const MIN_FIT = 0.5;     // 이보다 덜 맞으면 추천하지 않는다
-export const HIGH_FIT = 1.2;
+const MIN_FIT = 0.5;     // 이보다 덜 맞으면 추천하지 않는다
 export const TIE = 0.35;        // 적합도 차이가 이보다 크면 노출도로 순서가 바뀌지 않는다
-export const KEEP = 16;         // 지금까지의 선택으로 다시 줄 세울 여유를 둔다
-export const PER_GENRE = 8;     // 후보가 한 장르로만 차지 않게 한다
-export const FOCUS = 0.3;       // 고른 이유에 적힌 주제를 후보도 다루면 더한다
-export const OTHER_KIND = 0.1;  // 소설에서 비소설로(또는 반대로) 넘어가면 뺀다
+const KEEP = 16;         // 지금까지의 선택으로 다시 줄 세울 여유를 둔다
+const PER_GENRE = 8;     // 후보가 한 장르로만 차지 않게 한다
+const FOCUS = 0.3;       // 고른 이유에 적힌 주제를 후보도 다루면 더한다
+const OTHER_KIND = 0.1;  // 소설에서 비소설로(또는 반대로) 넘어가면 뺀다
 
 /**
  * 두 책이 얼마나 맞는지 재는 함수를 만든다. 책은 {themes, reasons, fiction}. focus는 이유에 적힌 주제들이다.

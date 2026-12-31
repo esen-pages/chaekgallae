@@ -3,7 +3,7 @@
 import {existsSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
 import {displayTitle, readIntros, readTable, shelfOf} from './lib/books.mjs';
 import {buildExposure} from './lib/exposure.mjs';
-import {HIGH_FIT, fitness, order, splitThemes} from './lib/rank.mjs';
+import {fitness, order, splitThemes} from './lib/rank.mjs';
 import {joinWords, josa} from '../src/words.mjs';
 
 const json = f => JSON.parse(readFileSync(f, 'utf8'));
@@ -31,7 +31,7 @@ const exposureOf = gen ? buildExposure({...gen, books})
   : () => ({exposure: {status: 'pending', mentions: null, responses: 0, cause: 'insufficient_sample', scope: 'GenRank 자료 연결 전'}});
 for (const b of books) b.exposure = exposureOf(b).exposure;
 
-const reasons = json('data/reasons.json'), measure = fitness(books), groups = [];
+const reasons = json('data/reasons.json'), measure = fitness(books), byId = new Map(books.map(b => [b.id, b])), groups = [];
 // 겹치는 점과 새로 만나는 점을 함께 적어 책마다 다른 문장이 되게 한다.
 function why(from, to, shared, label, i) {
   const fresh = to.themes.filter(t => !from.themes.includes(t)).slice(0, 2), same = joinWords(shared.slice(0, 2)), more = joinWords(fresh);
@@ -49,7 +49,7 @@ for (const b of books) for (const {id: reasonId, label} of reasons) {
   const candidates = order(books.filter(c => c !== b).map(c => ({id: c.id, author: c.author, genre: shelfOf(c), exposure: c.exposure, ...measure(b, c, reasonId, focus)})));
   if (candidates.length < 3) throw new Error(`후보 부족: ${b.name} / ${label}`);
   groups.push({bookId: b.id, reasonId, focus, candidates: candidates.map((c, i) => ({
-    bookId: c.id, why: why(b, books.find(x => x.id === c.id), [...c.shared].sort((x, y) => focus.includes(y) - focus.includes(x)), label, i), fit: c.fit >= HIGH_FIT ? 'high' : 'medium', difficulty: null, score: Number(c.score.toFixed(3))}))});
+    bookId: c.id, why: why(b, byId.get(c.id), [...c.shared].sort((x, y) => focus.includes(y) - focus.includes(x)), label, i), score: Number(c.score.toFixed(3))}))});
 }
 
 const catalog = {
@@ -57,7 +57,7 @@ const catalog = {
   genrankUrl: 'https://www.genrank.com/ko-kr/c/content-books',
   ...(gen && {maxUnconfirmed: 1}),
   exampleBookIds: EXAMPLES.flatMap(t => books.find(b => b.name === t)?.id ?? []),
-  books: books.map(b => ({id: b.id, title: b.name, author: b.author, coverUrl: null, pagePath: `book/${b.id}/`, source: b.url ? '한국어 위키백과' : null, sourceUrl: b.url, kind: b.fiction ? 'fiction' : 'nonfiction', genre: shelfOf(b), intro: intros.get(b.name),
+  books: books.map(b => ({id: b.id, title: b.name, author: b.author, pagePath: `book/${b.id}/`, source: b.url ? '한국어 위키백과' : null, sourceUrl: b.url, kind: b.fiction ? 'fiction' : 'nonfiction', genre: shelfOf(b), intro: intros.get(b.name),
     themes: b.themes, exposure: b.exposure})),
   reasons: reasons.map(({id, label}) => ({id, label})), groups,
 };

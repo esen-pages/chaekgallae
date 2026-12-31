@@ -1,16 +1,6 @@
 import {readFileSync} from 'node:fs';
 
-// 책 판별과 제목 비교에 쓰는 순수 함수.
-const FICTION = /소설|동화|문학 작품|시집|수필집/;
-const NOT_BOOK = /동음이의|영화$|드라마$|만화|애니메이션|등장인물|소설가|작가$|라이트 노벨|시리즈$|비디오 게임|뮤지컬|웹툰|음반/;
-
-export function isBook({title, intro, tags}) {
-  return Boolean(intro)
-    && tags.some(t => FICTION.test(t))
-    && !tags.some(t => NOT_BOOK.test(t) && !/영화화|드라마화|원작/.test(t))
-    && !/목록$|시리즈$/.test(title);
-}
-
+// 책 표 읽기, 제목 비교, 장르 나누기에 쓰는 순수 함수.
 export const clean = s => s.normalize('NFKC').toLowerCase().replace(/\([^()]*\)/g, '').replace(/[^\p{L}\p{N}]/gu, '');
 
 /** 화면에 쓸 제목. 위키백과가 구분용으로 붙인 괄호를 뗀다. */

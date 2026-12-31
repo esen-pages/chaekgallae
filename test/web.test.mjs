@@ -10,7 +10,7 @@ const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url)));
 const data = read('./fixtures/catalog.mock.json');
 const book = id => data.books.find(b => b.id === id);
 const ask = (map, bookId, reasonId) => store.addBranch(map, store.findBook(map, bookId).id,
-  recommend(data, {bookId, reasonId, mapBookIds: store.bookIds(map), history: store.history(map)}));
+  recommend(data, {bookId, reasonId, mapBookIds: store.bookIds(map), history: store.choices(map)}));
 const pick = (map, bookId) => store.choose(map, store.findBook(map, bookId).id);
 const statuses = map => Object.fromEntries(Object.values(map.nodes).map(n => [n.bookId, store.status(map, n.id)]));
 
@@ -20,7 +20,7 @@ test('고르지 않은 책이 남고 나중에 골라도 기존 길이 그대로
   const one = pick(first, 'wheel');
   assert.deepEqual(statuses(one), {demian: 'read', wheel: 'read', siddhartha: 'unchosen', prince: 'unchosen'});
   assert.equal(statuses(first).wheel, 'new', '되돌릴 수 있게 이전 지도는 바뀌지 않는다');
-  assert.deepEqual(store.history(one), [{bookId: 'wheel', reasonId: 'self'}]);
+  assert.deepEqual(store.choices(one).map(c => c.bookId), [one.nodes[store.ROOT].bookId, 'wheel']);
   const two = pick(one, 'prince');
   assert.deepEqual([statuses(two).wheel, statuses(two).prince, statuses(two).siddhartha], ['read', 'read', 'unchosen']);
   assert.deepEqual(two.branches, one.branches);

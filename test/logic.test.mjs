@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {displayTitle, isBook, readTable, shelfOf, titleKeys} from '../scripts/lib/books.mjs';
+import {displayTitle, readTable, shelfOf, titleKeys} from '../scripts/lib/books.mjs';
 import {buildExposure, isRelated} from '../scripts/lib/exposure.mjs';
 import {TIE, fitness, order, splitThemes} from '../scripts/lib/rank.mjs';
 import {getReasons, points, recommend, searchBooks} from '../src/adapter.mjs';
@@ -9,12 +9,6 @@ import {getReasons, points, recommend, searchBooks} from '../src/adapter.mjs';
 const fixture = f => JSON.parse(readFileSync(new URL('./fixtures/' + f, import.meta.url)));
 const demian = {title: '데미안', en: 'Demian', tags: ['1919년 소설', '독일 소설', '성장소설', '철학 소설', '헤르만 헤세의 소설'], intro: '소설'};
 
-test('책과 책이 아닌 문서를 구분한다', () => {
-  assert(isBook(demian));
-  assert(!isBook({title: '한강', intro: '소설가', tags: ['대한민국의 소설가']}));
-  assert(!isBook({title: '셜록 홈즈 시리즈', intro: '연작', tags: ['추리 소설']}));
-  assert(isBook({title: '아몬드 (소설)', intro: '장편', tags: ['대한민국의 장편 소설', '영화화된 소설']}));
-});
 test('화면용 제목과 비교용 제목을 만든다', () => {
   assert.equal(displayTitle('이방인 (소설)'), '이방인');
   assert(titleKeys('오만과 편견 (제인 오스틴 소설)').has('오만과편견'));

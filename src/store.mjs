@@ -32,10 +32,6 @@ export const usedThemes = map => new Set(Object.values(map.branches).flatMap(b =
 export const choices = map => Object.values(map.nodes).filter(n => n.chosen)
   .map(n => ({bookId: n.bookId, focus: branchesOf(map, n.id).flatMap(b => b.focus ?? [])}));
 
-/** 읽은 순서대로, 그 책을 고른 이유. */
-export const history = map => Object.values(map.nodes).filter(n => n.chosen && n.branch)
-  .map(n => ({bookId: n.bookId, reasonId: map.branches[n.branch].reasonId}));
-
 const DIRS = ['right', 'left', 'down', 'up'];
 
 /** 추천 결과를 새 가지로 붙인다. 시작 책의 가지는 비어 있는 쪽부터 놓는다. */

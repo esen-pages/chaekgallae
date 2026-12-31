@@ -1,5 +1,4 @@
 // data/books.psv에 적은 책의 조회수, 분류, 영어 제목, 문서 주소를 위키백과에서 받는다.
-// 새 후보를 찾을 때만 discover-books.mjs를 쓴다.
 import {createHash} from 'node:crypto';
 import {writeFileSync} from 'node:fs';
 import {pages} from './lib/wiki.mjs';
