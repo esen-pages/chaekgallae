@@ -5,10 +5,10 @@ import {curve, layout, slotsOf} from './layout.mjs';
 import * as store from './store.mjs';
 
 const $ = id => document.getElementById(id);
-const MIN_ZOOM = 0.35, MAX_ZOOM = 1.6, MAX_UNDO = 30, NOTE_GAP = 4;
+const MIN_ZOOM = 0.35, MAX_ZOOM = 1.6, MAX_UNDO = 30;
 const still = matchMedia('(prefers-reduced-motion: reduce)'), narrow = matchMedia('(max-width: 767px)');
 
-let data, books = new Map(), {map, liked, notes} = store.empty();
+let data, books = new Map(), {map, liked} = store.empty();
 let undo = [], selected = null, recent = null, placed = null, tab = 'read', option = -1, saveWarned = false;
 const camera = {x: 0, y: 0, zoom: 1};
 
@@ -48,7 +48,7 @@ function toast(text) {
 /* --- 상태 바꾸기 --- */
 function persist() {
   let ok = false;
-  try { ok = store.save(localStorage, {map, liked, notes}); } catch { /* 저장소를 막아 둔 브라우저 */ }
+  try { ok = store.save(localStorage, {map, liked}); } catch { /* 저장소를 막아 둔 브라우저 */ }
   if (!ok && !saveWarned) { saveWarned = true; toast('이 브라우저에서는 지도가 저장되지 않아요. 창을 닫으면 사라집니다.'); }
   const count = new Set([...liked.map(b => b.bookId), ...(map ? Object.values(map.nodes).filter(n => n.chosen).map(n => n.bookId) : [])]).size;
   $('library-count').textContent = count;
@@ -257,62 +257,51 @@ function bookCard(id) {
   const score = scoreOf(n);
   if (score !== null) row.append(el('span', 'node-score', score + '점'));
   e.append(el('div', 'node-title', n.title), el('div', 'node-author', n.author), row);
-  e.setAttribute('aria-label', [n.title, n.author, statusText(id), score !== null && `추천 점수 ${score}점`, favorite && '관심 도서', notes[n.bookId] && `감상: ${notes[n.bookId]}`].filter(Boolean).join(', '));
+  e.setAttribute('aria-label', [n.title, n.author, statusText(id), score !== null && `추천 점수 ${score}점`, favorite && '관심 도서'].filter(Boolean).join(', '));
   return e;
 }
-/** 고른 책 카드 바로 아래에 붙는 한 줄 감상 칸. 쓰는 대로 저장한다. */
-function noteBox(id) {
-  const n = map.nodes[id], e = el('textarea', 'node-note' + (id === store.ROOT ? ' is-root-note' : ''));
-  Object.assign(e, {rows: 1, maxLength: store.NOTE_MAX, value: notes[n.bookId] ?? '', placeholder: '한 줄 감상 남기기', enterKeyHint: 'done', spellcheck: false, title: '이 기기에만 저장돼요'});
-  e.setAttribute('aria-label', `${n.title} 한 줄 감상, ${store.NOTE_MAX}자까지`);
-  e.style.setProperty('--node-accent', id === store.ROOT ? 'var(--accent)' : color(map.branches[n.branch].reasonId));
-  e.addEventListener('input', () => { grow(e); notes = store.setNote(notes, n.bookId, e.value); persist(); });
-  e.addEventListener('change', () => {
-    e.value = notes[n.bookId] ?? '';
-    toast(e.value ? '감상을 저장했어요. 이 기기에만 남아요.' : '감상을 지웠어요.');
-    setTimeout(placeMap, 200); // 바로 옮기면 지금 누르고 있는 다른 카드를 놓친다
-  });
-  // 글을 쓰는 동안에는 지도 단축키가 움직이지 않게 한다.
-  e.addEventListener('keydown', k => {
-    if (k.key === 'Tab') return;
-    k.stopPropagation();
-    if (k.key === 'Enter' || k.key === 'Escape') { k.preventDefault(); e.blur(); }
-  });
-  e.addEventListener('focus', () => { if (narrow.matches || camera.zoom < 0.8) focusOn(id); });
+/** 카드 바로 아래에 붙는 책 페이지 링크. 지도를 잃지 않게 새 창으로 연다. 이번 자료에서 빠진 책은 페이지가 없어 null이다. */
+function pageLink(id) {
+  const book = books.get(map.nodes[id].bookId);
+  if (!book) return null;
+  const e = link('책 자세히 보기', './' + book.pagePath);
+  e.className = 'node-link';
+  e.draggable = false; // 링크를 잡고 끌어도 지도가 움직이게 한다
+  e.dataset.key = id;
+  e.setAttribute('aria-label', `${book.title}, 책 자세히 보기 (새 창)`);
   return e;
 }
-const grow = e => { e.style.height = 'auto'; e.style.height = e.scrollHeight + 2 + 'px'; };
 
-let cards = new Map(), noteBoxes = new Map();
+let cards = new Map(), links = new Map();
 function renderMap() {
   if (!map) return;
   const layer = $('map-nodes-layer'), focused = document.activeElement?.dataset?.key;
-  cards = new Map(); noteBoxes = new Map();
+  cards = new Map(); links = new Map();
   const visit = id => {
     const card = bookCard(id);
     card.dataset.key = id;
     cards.set(id, card);
-    if (map.nodes[id].chosen) noteBoxes.set(id, noteBox(id));
+    const more = pageLink(id);
+    if (more) links.set(id, more);
     for (const b of store.branchesOf(map, id)) for (const s of slotsOf(b)) visit(s.id);
   };
   visit(store.ROOT);
-  layer.replaceChildren(...[...cards].flatMap(([id, card]) => noteBoxes.has(id) ? [card, noteBoxes.get(id)] : [card]));
+  layer.replaceChildren(...[...cards].flatMap(([id, card]) => links.has(id) ? [card, links.get(id)] : [card]));
   placeMap();
   if (focused) (cards.get(focused) ?? $('map-viewport')).focus({preventScroll: true});
 }
 
-/** 카드와 감상 칸을 한 덩어리로 보고 자리를 잡은 뒤 가지를 그린다. */
+/** 카드와 아래 링크를 한 덩어리로 보고 자리를 잡은 뒤 가지를 그린다. */
 function placeMap() {
   if (!map || $('map-view').classList.contains('hidden')) return;
   const layer = $('map-nodes-layer'), edges = $('map-edges-svg');
-  for (const e of noteBoxes.values()) grow(e);
-  const noteSpace = key => noteBoxes.has(key) ? noteBoxes.get(key).offsetHeight + NOTE_GAP : 0;
-  placed = layout(map, key => ({w: cards.get(key).offsetWidth, h: cards.get(key).offsetHeight + noteSpace(key)}));
+  const linkSpace = key => links.get(key)?.offsetHeight ?? 0;
+  placed = layout(map, key => ({w: cards.get(key).offsetWidth, h: cards.get(key).offsetHeight + linkSpace(key)}));
   const put = (e, x, y) => { e.style.left = x + 'px'; e.style.top = y + 'px'; };
   const putBook = (key, x, y) => {
-    const card = cards.get(key), space = noteSpace(key);
+    const card = cards.get(key), space = linkSpace(key);
     put(card, x, y - space / 2);
-    if (space) put(noteBoxes.get(key), x, y + (card.offsetHeight - space) / 2 + NOTE_GAP);
+    if (space) put(links.get(key), x, y + (card.offsetHeight - space) / 2);
   };
   putBook(store.ROOT, 0, 0);
   for (const e of layer.querySelectorAll('.branch-label')) e.remove();
@@ -526,7 +515,6 @@ function renderLibrary() {
     const e = el('button', 'library-item', '', () => { closeLibrary(); if (onMap) reveal(b.bookId); else if (book) begin(book); });
     const main = el('div', 'library-item-main');
     main.append(el('div', 'library-item-title', b.title), el('div', 'library-item-sub', b.author));
-    if (notes[b.bookId]) main.append(el('div', 'library-item-note', notes[b.bookId]));
     e.append(main, el('span', 'library-item-action', onMap ? '지도에서 보기' : book ? '새 지도 시작' : '이번 자료에 없음'));
     e.disabled = !onMap && !book;
     return e;
@@ -549,7 +537,6 @@ function bindCanvas() {
   const local = (x, y) => { const r = v.getBoundingClientRect(); return [x - r.left, y - r.top]; };
   v.addEventListener('pointerdown', e => {
     if (!points.size) moved = 0;
-    if (e.target === document.activeElement && e.target.matches('.node-note')) return; // 쓰던 글을 끌어서 고를 수 있게
     points.set(e.pointerId, e); gap = 0;
   });
   v.addEventListener('pointermove', e => {
@@ -574,7 +561,7 @@ function bindCanvas() {
   });
   for (const type of ['pointerup', 'pointercancel']) v.addEventListener(type, e => { points.delete(e.pointerId); gap = 0; if (!points.size) v.classList.remove('is-panning'); });
   v.addEventListener('click', e => {
-    if (moved >= 6 && e.detail) { e.stopPropagation(); e.preventDefault(); } else if (!e.target.closest('button, .node-note') && selected) closePanel();
+    if (moved >= 6 && e.detail) { e.stopPropagation(); e.preventDefault(); } else if (!e.target.closest('button, a') && selected) closePanel();
   }, true);
   v.addEventListener('wheel', e => { e.preventDefault(); zoomAt(...local(e.clientX, e.clientY), Math.exp(-Math.max(-50, Math.min(50, e.deltaY)) / 400)); }, {passive: false});
   v.addEventListener('keydown', e => {
@@ -589,7 +576,7 @@ function bindCanvas() {
   // 탭 키로 화면 밖의 책에 닿으면 그 책이 보이게 움직인다.
   v.addEventListener('focusin', e => {
     v.scrollTo(0, 0);
-    if (e.target.matches('.book-node:focus-visible') && !selected) focusOn(e.target.dataset.key);
+    if (e.target.matches('.book-node:focus-visible, .node-link:focus-visible') && !selected) focusOn(e.target.dataset.key);
   });
 }
 function bind() {
@@ -629,8 +616,7 @@ function bind() {
     if (e.key !== 'Escape') return;
     if (modal === $('library-drawer')) closeLibrary(); else if (modal) closeModal(modal.id); else if (selected) closePanel();
   });
-  addEventListener('resize', () => { if (document.activeElement?.matches('.node-note')) return; // 휴대폰 자판이 올라온 것
-    if (map && !$('map-view').classList.contains('hidden')) selected ? focusOn(selected, null, false) : fitAll(false); });
+  addEventListener('resize', () => { if (map && !$('map-view').classList.contains('hidden')) selected ? focusOn(selected, null, false) : fitAll(false); });
   bindCanvas();
 }
 
@@ -640,9 +626,9 @@ async function boot() {
   books = new Map(data.books.map(b => [b.id, b]));
   // 샘플 자료일 때만 안내 문구를 넣는다. 첫 HTML에 적어 두면 실제 자료가 없는 것처럼 읽힐 수 있다.
   if (data.isMock) $('header-sample-note').textContent = 'GenRank 자료 연결 전';
-  try { ({map, liked, notes} = store.load(localStorage)); } catch { /* 저장소를 막아 둔 브라우저 */ }
+  try { ({map, liked} = store.load(localStorage)); } catch { /* 저장소를 막아 둔 브라우저 */ }
   $('info-data-note').textContent = data.isMock ? '아직 GenRank 자료를 연결하지 않았어요.' : `${data.weekStart} 주 자료예요.`;
-  if (map || liked.length || Object.keys(notes).length) persist();
+  if (map || liked.length) persist();
   setScreen('start');
   const book = books.get(new URLSearchParams(location.search).get('book'));
   if (book) { history.replaceState(null, '', location.pathname); begin(book); }

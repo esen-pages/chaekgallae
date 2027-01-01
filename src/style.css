@@ -904,60 +904,30 @@ a:hover {
   color: var(--ink-muted);
 }
 
-.node-note {
+/* 카드 바로 아래의 책 페이지 링크. 눈에는 작게, 누르는 자리는 넉넉하게 둔다. */
+.node-link {
   position: absolute;
-  transform: translateX(-50%); /* 글이 길어지면 아래로만 늘어난다 */
-  width: 192px;
-  min-height: 38px;
-  padding: 9px 12px;
+  transform: translateX(-50%);
   z-index: 4;
-  display: block;
-  resize: none;
-  overflow: hidden;
-  font: inherit;
-  font-size: 0.8125rem;
-  line-height: 1.4;
-  color: var(--ink-primary);
-  background: var(--surface);
-  border: 1px solid color-mix(in srgb, var(--node-accent) 45%, #ffffff);
-  border-radius: var(--radius-sm);
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-  user-select: text;
-  -webkit-user-select: text;
-}
-
-.node-note.is-root-note {
-  width: 222px;
-}
-
-.node-note::placeholder {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 0.75rem;
   color: var(--ink-muted);
-  opacity: 1;
+  text-decoration: none;
+  white-space: nowrap;
 }
 
-.node-note:hover {
-  border-color: var(--node-accent);
-}
-
-.node-note:focus {
-  z-index: 8;
-  border-color: var(--node-accent);
-  outline: 2px solid var(--node-accent);
-  outline-offset: 1px;
+.node-link:hover {
+  color: var(--accent);
+  text-decoration: underline;
 }
 
 @media (max-width: 767px) {
-  .node-note {
-    font-size: 1rem; /* 이보다 작으면 아이폰이 화면을 확대한다 */
+  .node-link {
+    min-height: 44px;
   }
-}
-
-.library-item-note {
-  margin-top: 4px;
-  font-size: 0.8125rem;
-  color: var(--ink-secondary);
-  overflow-wrap: anywhere;
 }
 
 .node-status-text {

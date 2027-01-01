@@ -3,7 +3,7 @@
 // branches: 책에서 뻗은 이유 {id, parent, reasonId, focus, dir, children}. focus는 이름표에 쓴 주제다. 고르지 않은 책도 늘 펼쳐 둔다.
 export const KEY = 'chaekgallae.v2';
 export const ROOT = 'n1';
-export const empty = () => ({map: null, liked: [], notes: {}});
+export const empty = () => ({map: null, liked: []});
 
 const edit = (map, change) => { const next = structuredClone(map); change(next); return next; };
 const brief = ({id, title, author}) => ({bookId: id, title, author});
@@ -58,13 +58,6 @@ export const isLiked = (liked, bookId) => liked.some(b => b.bookId === bookId);
 export const toggleLike = (liked, {bookId, title, author}) =>
   isLiked(liked, bookId) ? liked.filter(b => b.bookId !== bookId) : [...liked, {bookId, title, author}];
 
-/** 한 줄 감상. 책마다 하나이고, 새 지도를 시작해도 남는다. 비우면 지운다. */
-export const NOTE_MAX = 40;
-export function setNote(notes, bookId, text) {
-  const {[bookId]: _, ...rest} = notes, note = [...text.replace(/\s+/g, ' ').trim()].slice(0, NOTE_MAX).join('');
-  return note ? {...rest, [bookId]: note} : rest;
-}
-
 function valid(map) {
   return Boolean(map?.nodes?.[ROOT]) && Number.isInteger(map.seq)
     && Object.values(map.nodes).every(n => n.id === ROOT || map.nodes[n.parent] && map.branches[n.branch]?.children.includes(n.id))
@@ -73,11 +66,10 @@ function valid(map) {
 export function load(storage) {
   try {
     const s = JSON.parse(storage.getItem(KEY));
-    return {map: valid(s?.map) ? s.map : null, liked: Array.isArray(s?.liked) ? s.liked.filter(b => b?.bookId && b.title) : [],
-      notes: Object.fromEntries(Object.entries(s?.notes ?? {}).filter(([, t]) => typeof t === 'string' && t))};
+    return {map: valid(s?.map) ? s.map : null, liked: Array.isArray(s?.liked) ? s.liked.filter(b => b?.bookId && b.title) : []};
   } catch { return empty(); }
 }
 /** 저장이 막혀 있으면 false. 화면은 계속 쓸 수 있다. */
-export function save(storage, {map, liked, notes}) {
-  try { storage.setItem(KEY, JSON.stringify({map, liked, notes})); return true; } catch { return false; }
+export function save(storage, {map, liked}) {
+  try { storage.setItem(KEY, JSON.stringify({map, liked})); return true; } catch { return false; }
 }
