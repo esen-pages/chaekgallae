@@ -11,6 +11,8 @@
     "collect": "node scripts/collect-books.mjs",
     "sync": "node --env-file=.env scripts/sync-genrank.mjs",
     "catalog": "node scripts/build-catalog.mjs",
+    "sync:places": "node --env-file=.env scripts/sync-places.mjs",
+    "places": "node scripts/build-places.mjs",
     "build": "node scripts/build.mjs",
     "dev": "npm run build && node scripts/serve.mjs"
   },
