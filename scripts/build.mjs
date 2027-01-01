@@ -1,6 +1,7 @@
 // src와 catalog.json으로 dist를 만든다: 앱, 책별 페이지, 공유 이미지, 안내 페이지, 사이트맵.
-import {getReasons, pickFocus, recommend} from '../src/adapter.mjs';
+import {pickFocus, recommend} from '../src/adapter.mjs';
 import {joinWords} from '../src/words.mjs';
+import {pickExamples} from './lib/examples.mjs';
 import {cpSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import sharp from 'sharp';
 
@@ -52,14 +53,14 @@ mkdirSync('dist/og', {recursive: true});
 await card('dist/og/home.png', '좋아한 책에서 뻗어 가는 독서 지도', '최근에 재밌게 읽은 책이 있나요?');
 writeFileSync('dist/index.html', readFileSync('dist/index.html', 'utf8').replace('<link rel="icon"', social('책갈래: 좋아한 책에서 뻗어 가는 독서 지도', DESC, SITE, SITE + 'og/home.png') + '\n<link rel="icon"'));
 
-// 시작 화면의 빈자리에 실제 추천과 측정 주를 넣는다. 화면과 같은 recommend()를 쓰므로 자료가 바뀌면 함께 바뀐다.
+// 시작 화면의 빈자리에 추천 예시와 측정 주를 넣는다. 예시는 실제 추천에서 고르므로 자료가 바뀌면 함께 바뀐다.
 function fillStart(html) {
-  const book = data.books.find(b => b.title === '데미안');
-  // 좋아한 이유에 따라 추천이 다르다. 여기서는 데미안의 첫 번째 이유(자아와 방황)를 쓴다.
-  const {items} = recommend(data, {bookId: book.id, reasonId: getReasons(data, book.id)[0].id});
-  const link = b => `<a href="./${esc(b.pagePath)}">${esc(b.title)}</a>`;
+  const examples = pickExamples(data);
+  if (!examples.length) throw new Error('시작 화면에 보여 줄 예시가 없습니다.');
+  const side = (b, label) => `<div class="start-example-book"><span>${label}</span><a href="./${esc(b.pagePath)}">${esc(b.title)}</a><span>답변 ${b.exposure.responses}개 중 ${b.exposure.mentions}개</span></div>`;
   const parts = {
-    'start-next': `${link(book)} 다음에는 ${items.map(i => link(i.book)).join(', ')}`,
+    // 첫 예시만 보이게 둔다. 나머지는 inert라서 누르거나 키보드로 고를 수 없고, app.mjs가 차례로 보여 준다.
+    'start-examples': examples.map(({from, to, reason}, i) => `<div class="start-example${i ? '" inert' : ' is-on"'}>${side(from, 'AI가 자주 말한 책')}<div class="start-example-reason">${esc(reason.label)}</div>${side(to, 'AI가 덜 말한 책')}</div>`).join('\n        '),
     'start-week': data.weekStart ? `, ${esc(data.weekStart)} 주` : '',
   };
   for (const [name, text] of Object.entries(parts)) {

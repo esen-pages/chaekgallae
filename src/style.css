@@ -539,25 +539,112 @@ a:hover {
   white-space: nowrap;
 }
 
-/* 검색창 아래 추천 한 줄. 아주 좁은 화면에서만 책 제목 사이에서 줄이 바뀐다. */
-.start-next {
-  margin: 16px 0 0;
-  font-size: 0.8125rem;
-  line-height: 1.6;
+/* 검색창 아래 추천 예시. 모두 같은 칸에 겹쳐 두어 가장 긴 예시만큼 높이가 고정된다. */
+.start-examples {
+  display: grid;
+  width: 100%;
+  margin-top: 20px;
+  padding: 4px;     /* 키보드로 고른 링크의 테두리가 잘리지 않게 한다 */
+  overflow: hidden; /* 드나드는 예시가 검색창이나 아래 버튼을 덮지 않게 자른다 */
+}
+
+/* 기다리는 예시는 위에 있고, 보일 때 제자리로, 사라질 때 아래로 간다. */
+.start-example {
+  grid-area: 1 / 1;
+  align-self: start;
+  /* 양옆 칸의 너비가 같아서 화살표가 늘 한가운데에 온다 */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  word-break: keep-all;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-100%);
+}
+
+/* 책 한 권: 설명, 제목, 언급 수를 세로로 쌓고 화살표 쪽으로 붙인다. */
+.start-example-book {
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-size: 0.75rem;
+  line-height: 1.5;
   color: var(--ink-muted);
+}
+
+.start-example-book:first-child {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.start-example-book a {
+  margin: 2px 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  color: var(--ink-primary);
+  text-decoration: none;
+}
+
+.start-example-book a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* 이유 글자 아래에 선을 긋고, 그 끝에 꺾은 모서리를 붙여 화살표로 만든다. */
+.start-example-reason {
+  position: relative;
+  padding-bottom: 7px;
+  border-bottom: 2px solid var(--accent);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35;
   text-align: center;
+  color: var(--accent);
 }
 
-.start-next a {
-  white-space: nowrap;
+.start-example-reason::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -5px;
+  width: 8px;
+  height: 8px;
+  border-top: 2px solid var(--accent);
+  border-right: 2px solid var(--accent);
+  transform: rotate(45deg);
 }
 
-@media (max-width: 389px) {
-  .start-next {
-    margin-inline: -12px; /* 글자를 줄이는 대신 양옆 여백을 조금 쓴다 */
-    font-size: 0.75rem;
-    letter-spacing: -0.02em;
+@media (max-width: 480px) {
+  .start-example {
+    gap: 10px;
   }
+
+  .start-example-book a {
+    font-size: 0.9375rem;
+  }
+
+  .start-example-reason {
+    max-width: 76px; /* 이유를 두 줄로 접어 책 제목 자리를 넓힌다 */
+  }
+}
+
+.start-example.is-on,
+.start-example.is-leaving {
+  transition: transform 600ms var(--ease-out), opacity 600ms var(--ease-out), visibility 600ms;
+}
+
+.start-example.is-on {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+
+.start-example.is-leaving {
+  transform: translateY(100%);
 }
 
 /* --- Flying Title Transition Element --- */

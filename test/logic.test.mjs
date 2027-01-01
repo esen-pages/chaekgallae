@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {displayTitle, readTable, shelfOf, titleKeys} from '../scripts/lib/books.mjs';
 import {buildExposure, isRelated} from '../scripts/lib/exposure.mjs';
+import {pickExamples} from '../scripts/lib/examples.mjs';
 import {TIE, fitness, order, splitThemes} from '../scripts/lib/rank.mjs';
 import {getReasons, points, recommend, searchBooks} from '../src/adapter.mjs';
 
@@ -138,4 +139,19 @@ test('점수는 100점으로 바꾸고, 모든 책에 짧은 소개가 있다', 
   assert.deepEqual([0, 1.5, 3, 3.4].map(points), [0, 50, 100, 100]);
   const data = JSON.parse(readFileSync(new URL('../src/catalog.json', import.meta.url)));
   for (const b of data.books) assert(b.intro?.length >= 15 && b.intro.length <= 70, b.title);
+});
+
+test('시작 화면 예시는 자주 말한 책에서 덜 말한 추천 책으로 이어진다', () => {
+  // 매주 자료가 바뀌므로 책 이름이 아니라 규칙을 검사한다.
+  const data = JSON.parse(readFileSync(new URL('../src/catalog.json', import.meta.url)));
+  const list = pickExamples(data), rate = b => b.exposure.mentions / b.exposure.responses, ids = list.flatMap(e => [e.from.id, e.to.id]);
+  assert(list.length >= 1 && list.length <= 6);
+  assert.equal(new Set(ids).size, ids.length, '같은 책이 두 번 나오지 않는다');
+  assert.equal(new Set(list.map(e => e.from.author)).size, list.length, '시작 작가가 겹치지 않는다');
+  for (const {from, to, reason} of list) {
+    assert.equal(to.exposure.status, 'measured');
+    assert.notEqual(to.author, from.author);
+    assert(rate(to) < rate(from) / 2, `${from.title} → ${to.title}`);
+    assert(recommend(data, {bookId: from.id, reasonId: reason.id}).items.some(i => i.bookId === to.id), '화면에 적은 이유로 실제 추천되는 책이다');
+  }
 });

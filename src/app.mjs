@@ -83,6 +83,33 @@ function setScreen(name) {
   }
 }
 
+/* --- 시작 화면의 추천 예시: 4초마다 다음 예시로 바꾼다 --- */
+function rotateExamples() {
+  const box = $('start-examples'), items = [...box.querySelectorAll('.start-example')], mouse = matchMedia('(hover: hover)');
+  const STEP = 500, STAY = 4000;
+  let now = 0, waited = 0;
+  const showExample = next => {
+    for (const e of items) e.classList.remove('is-leaving'); // 먼저 사라진 예시를 다시 위로 올려 둔다
+    items[now].classList.replace('is-on', 'is-leaving');
+    items[now].inert = true; // 사라지는 중에도 눌리지 않게 바로 막는다
+    now = next; waited = 0;
+    items[now].classList.add('is-on');
+    items[now].inert = false;
+  };
+  // 마우스를 올렸거나, 키보드로 링크를 골랐거나, 검색 중이거나, 다른 화면이나 탭을 볼 때는 멈춘다.
+  const paused = () => still.matches || document.hidden || $('start-view').classList.contains('hidden') || $('book-search-input').value
+    || (mouse.matches && box.matches(':hover')) || box.querySelector('a:focus-visible');
+  if (items.length < 2) return;
+  // 0.5초마다 살피고, 멈췄다가 다시 움직일 때는 4초를 새로 센다.
+  setInterval(() => {
+    if (paused()) { waited = 0; return; }
+    waited += STEP;
+    if (waited >= STAY) showExample((now + 1) % items.length);
+  }, STEP);
+  // 쓰는 도중에 움직임 줄이기를 켜면 첫 예시로 돌아간다.
+  still.addEventListener('change', () => { if (still.matches && now) showExample(0); });
+}
+
 /* --- 시작 화면과 검색 --- */
 function clearSearch() { $('book-search-input').value = ''; option = -1; renderSearch(); }
 function closeResults() {
@@ -617,4 +644,5 @@ async function boot() {
   else if ($('book-search-input').value) renderSearch();
 }
 bind();
+rotateExamples();
 boot();
