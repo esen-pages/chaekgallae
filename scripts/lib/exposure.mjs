@@ -39,30 +39,35 @@ export function buildExposure({results, rankings, books}) {
   const owners = new Map(); // 제목 → 그 제목을 가진 책 수
   for (const b of books) for (const k of titleKeys(b.title)) owners.set(k, (owners.get(k) ?? 0) + 1);
   const questions = results.map(r => ({
-    text: r.question.text,
+    slug: r.question.slug, text: r.question.text,
     answers: r.responses.filter(a => a.status === 'ok').map(a =>
       new Set(a.entities.filter(e => (e.role ?? 'answer') === 'answer').flatMap(e => [...titleKeys(e.name)]))),
-  }));
+  })).filter(q => q.answers.length); // 유효한 답변이 없는 질문은 셀 것이 없어 뺀다
   const ranked = new Set(rankings.flatMap(e => [...titleKeys(e.name)]));
   const named = new Set(questions.flatMap(q => q.answers.flatMap(a => [...a])));
 
-  return book => {
+  const count = book => {
     const keys = [...titleKeys(book.title, book.en)];
-    const related = questions.filter(q => isRelated(q.text, book.tags));
-    const answers = related.flatMap(q => q.answers);
-    const mentions = answers.filter(a => keys.some(k => a.has(k))).length;
+    // 질문마다 이 책이 나온 답변 수를 센다. 책 전체 숫자는 이 수를 모두 더한 값이다.
+    const related = questions.map((q, index) => ({q, index})).filter(({q}) => isRelated(q.text, book.tags))
+      .map(({q, index}) => ({index, responses: q.answers.length, mentions: q.answers.filter(a => keys.some(k => a.has(k))).length}));
+    const responses = related.reduce((sum, r) => sum + r.responses, 0), mentions = related.reduce((sum, r) => sum + r.mentions, 0);
     const ambiguous = [...titleKeys(book.title)].some(k => owners.get(k) > 1 );
-    const cause = ambiguous ? 'ambiguous_title' : answers.length < MIN_RESPONSES ? 'insufficient_sample' : null;
+    const cause = ambiguous ? 'ambiguous_title' : responses < MIN_RESPONSES ? 'insufficient_sample' : null;
     return {
       exposure: {
         status: cause ? 'pending' : mentions ? 'measured' : 'unobserved',
         mentions: cause ? null : mentions,
-        responses: answers.length,
+        responses,
         cause,
         scope: `이 책과 갈래가 맞는 도서 질문 ${related.length}개`,
         // 관련 질문 밖에서 언급된 책을 '한 번도 안 나온 책'처럼 다루지 않기 위한 표시
         ...(!cause && !mentions && keys.some(k => ranked.has(k) || named.has(k)) && {elsewhere: true}),
       },
+      // [질문 번호, 언급 수]를 많이 나온 질문부터 담는다. 판단 보류면 셈을 믿기 어려우므로 비운다.
+      questions: cause ? [] : related.sort((a, b) => b.mentions - a.mentions).map(r => [r.index, r.mentions]),
     };
   };
+  // 질문 번호가 가리키는 목록. AI 답변 원문은 빼고 질문 문장과 답변 수만 내보낸다.
+  return Object.assign(count, {questions: questions.map(q => ({slug: q.slug, text: q.text, responses: q.answers.length}))});
 }

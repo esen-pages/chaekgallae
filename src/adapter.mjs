@@ -20,6 +20,23 @@ export function getReasons(data, bookId) {
     g.bookId === bookId && g.reasonId === r.id));
 }
 
+/** 책의 언급 수를 센 질문들. 자료에는 [질문 번호, 언급 수]만 있으므로 질문 문장과 GenRank 질문 페이지 주소를 붙여 돌려준다. */
+export function questionsOf(data, book) {
+  return (book?.questions ?? []).map(([index, mentions]) => {
+    const {slug, text, responses} = data.questions[index];
+    return {text, url: 'https://www.genrank.com/ko-kr/q/' + encodeURIComponent(slug), responses, mentions};
+  });
+}
+
+/** 질문 목록을 먼저 보일 것(first)과 펼쳐야 보일 것(more)으로 나눈다. 나온 적이 있는 책은 나온 질문만 먼저 보인다. */
+export function askedOf(data, book) {
+  const all = questionsOf(data, book), named = all.filter(q => q.mentions), none = !named.length;
+  const first = (none ? all : named).slice(0, 3);
+  // 한 번도 안 나온 책은 안내 문장이 따로 있으므로 줄마다 '0개'를 되풀이하지 않는다.
+  const count = q => `답변 ${q.responses}개` + (none ? '' : ` 중 ${q.mentions}개`);
+  return {none, first, more: all.slice(first.length), count};
+}
+
 /** 이유를 책에 맞는 말로 보여 줄 주제 두 개. 지도에서 아직 안 쓴 주제를 먼저 고른다. */
 export function pickFocus(data, bookId, reasonId, used = new Set()) {
   const focus = data.groups.find(g => g.bookId === bookId && g.reasonId === reasonId)?.focus ?? [];

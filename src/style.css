@@ -1944,6 +1944,104 @@ a:hover {
   font-size: 0.875rem;
 }
 
+/* AI에게 물은 질문. 지도 오른쪽 창과 책 페이지가 함께 쓴다. */
+.asked {
+  margin: 0 0 10px;
+}
+
+.asked h2,
+.asked h3 {
+  margin: 0 0 2px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--ink-primary);
+}
+
+.asked p {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+}
+
+.asked ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.asked li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* 질문 문장은 길면 줄을 바꾸고, 답변 수는 한 줄로 둔다. */
+.asked li a {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  padding: 4px 0;
+  font-size: 0.84375rem;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0;
+  color: var(--accent);
+  white-space: normal;
+  word-break: keep-all;
+  text-wrap: balance; /* 마지막 한 글자만 다음 줄로 떨어지지 않게 한다 */
+  text-decoration: none;
+}
+
+.asked li a:hover {
+  text-decoration: underline;
+}
+
+.asked li span {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.asked summary {
+  display: inline-block;
+  padding: 11px 0;
+  font-size: 0.8125rem;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+/* 책 페이지에는 추천 목록 모양이 따로 있어, 질문 목록에서는 위의 모양으로 되돌린다. */
+.book-page .asked {
+  margin: 0 0 24px;
+}
+
+.book-page .asked h2 {
+  margin: 0 0 2px;
+  color: var(--ink-primary);
+}
+
+.book-page .asked li {
+  padding: 0;
+  border: 0;
+}
+
+.book-page .asked li a {
+  display: flex;
+  padding: 4px 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--accent);
+}
+
 /* 점수 풀이. details라서 자바스크립트 없이도 펼쳐진다. */
 .book-page summary {
   display: inline-block;
@@ -1954,6 +2052,7 @@ a:hover {
 }
 
 /* 꺾은 모서리로 그린 화살표. 접혀 있으면 아래, 펼치면 위를 가리킨다. */
+.asked summary::after,
 .book-page summary::after {
   content: "";
   display: inline-block;
@@ -1965,6 +2064,7 @@ a:hover {
   transform: translateY(-3px) rotate(45deg);
 }
 
+.asked details[open] summary::after,
 .book-page details[open] summary::after {
   transform: rotate(225deg);
 }

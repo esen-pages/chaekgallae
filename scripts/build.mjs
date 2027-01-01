@@ -1,5 +1,5 @@
 // src와 catalog.json으로 dist를 만든다: 앱, 책별 페이지, 공유 이미지, 안내 페이지, 사이트맵.
-import {pickFocus, points, recommend} from '../src/adapter.mjs';
+import {askedOf, pickFocus, points, recommend} from '../src/adapter.mjs';
 import {joinWords} from '../src/words.mjs';
 import {readTable} from './lib/books.mjs';
 import {pickExamples} from './lib/examples.mjs';
@@ -91,6 +91,13 @@ function mentionLine(e) {
     : e.status === 'unobserved' ? `AI 답변 ${e.responses}개에는 없던 책이에요.` : HOLD;
   return `<p class="book-mention">${text} <span class="book-source"><a href="${esc(data.genrankUrl)}">출처 GenRank.com</a>, ${week}</span></p>`;
 }
+// 언급 수를 센 질문들. 지도 오른쪽 창과 같은 내용이고, details라서 자바스크립트 없이도 펼쳐진다.
+function askedList(b) {
+  const {none, first, more, count} = askedOf(data, b);
+  if (!first.length) return ''; // 판단 보류인 책
+  const list = part => `<ul>${part.map(q => `<li><a href="${esc(q.url)}" target="_blank" rel="noopener noreferrer">${esc(q.text)}</a><span>${count(q)}</span></li>`).join('')}</ul>`;
+  return `<section class="asked"><h2>AI에게 물은 질문</h2>${none ? '<p>이 질문들의 답변에는 없었어요.</p>' : ''}${list(first)}${more.length ? `<details><summary>질문 더 보기</summary>${list(more)}</details>` : ''}</section>`;
+}
 function aiText(e) {
   if (e.status === 'measured') return `AI 답변 ${e.responses}개 중 ${e.mentions}개에서 나왔어요 (${week}). 덜 나온 책일수록 점수를 더 받아요.`;
   return (e.status === 'unobserved' ? `답변에 없음: AI 답변 ${e.responses}개에서 보이지 않아` : '판단 보류: 제목이 겹치거나 답변이 적어') + ` 중간 점수를 받았어요 (${week}).`;
@@ -113,6 +120,7 @@ for (const b of data.books) {
     body: `<h1>${esc(b.title)}</h1>${b.author ? `<p class="book-author">${esc(b.author)}</p>` : ''}
 <p class="book-intro">${esc(b.intro)}</p>
 ${mentionLine(b.exposure)}
+${askedList(b)}
 <a class="start btn-primary" href="../../?book=${encodeURIComponent(b.id)}">이 책에서 지도 시작하기</a>
 <p class="book-ask">이 책의 어떤 점이 좋았나요? 좋아한 점에 따라 다음 책이 달라져요.</p>
 <p class="book-how">취향이 맞는 책을 먼저 찾고, 비슷하면 AI가 덜 말한 책을 앞에 둬요.</p>

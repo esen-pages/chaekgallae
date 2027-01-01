@@ -6,7 +6,7 @@ import {buildExposure, isRelated} from '../scripts/lib/exposure.mjs';
 import {pickExamples} from '../scripts/lib/examples.mjs';
 import {explainer} from '../scripts/lib/explain.mjs';
 import {TIE, fitness, order, splitThemes} from '../scripts/lib/rank.mjs';
-import {getReasons, points, recommend, searchBooks} from '../src/adapter.mjs';
+import {askedOf, getReasons, points, questionsOf, recommend, searchBooks} from '../src/adapter.mjs';
 
 const fixture = f => JSON.parse(readFileSync(new URL('./fixtures/' + f, import.meta.url)));
 const demian = {title: '데미안', en: 'Demian', tags: ['1919년 소설', '독일 소설', '성장소설', '철학 소설', '헤르만 헤세의 소설'], intro: '소설'};
@@ -164,5 +164,41 @@ test('모든 추천에서 항목별 점수의 합이 추천 점수와 같다', (
     const {parts, shown} = explain(g.bookId, g.reasonId, c.bookId), name = `${g.bookId}/${g.reasonId}/${c.bookId}`;
     assert(Math.abs(sum(parts) - c.score) < 0.00051, `${name}: ${sum(parts)} / ${c.score}`); // 저장할 때 소수 셋째 자리까지 반올림했다
     assert.equal(sum(shown), points(c.score), `${name}: 화면에 보이는 항목의 합`);
+  }
+});
+
+test('질문별로 센 수를 모두 더하면 책의 전체 숫자와 같다', () => {
+  const data = JSON.parse(readFileSync(new URL('../src/catalog.json', import.meta.url))), sum = (list, key) => list.reduce((s, q) => s + q[key], 0);
+  for (const q of data.questions) assert.deepEqual(Object.keys(q), ['slug', 'text', 'responses'], 'AI 답변 원문은 저장하지 않는다');
+  for (const b of data.books.filter(b => b.exposure.status !== 'pending')) {
+    const list = questionsOf(data, b);
+    assert.equal(sum(list, 'responses'), b.exposure.responses, `${b.title}: 답변 수`);
+    assert.equal(sum(list, 'mentions'), b.exposure.mentions, `${b.title}: 언급 수`);
+    assert(b.exposure.scope.includes(`질문 ${list.length}개`), `${b.title}: 질문 수`);
+    assert(list.every((q, i) => q.responses > 0 && (!i || list[i - 1].mentions >= q.mentions)), `${b.title}: 많이 나온 질문부터`);
+  }
+});
+test('질문마다 따로 세고, 답변이 없는 질문과 판단 보류인 책은 목록을 만들지 않는다', () => {
+  const question = (slug, text, responses) => ({question: {slug, text}, responses});
+  const list = [question('none', '소설 추천', []), question('few', '최고의 소설은?', Array(6).fill(reply('돈키호테'))), question('many', '고전 문학 추천', [reply('데미안', '데미안'), ...Array(5).fill(reply('돈키호테'))])];
+  const of = buildExposure({results: list, rankings: [], books: [demian]});
+  assert.deepEqual(of.questions.map(q => q.slug), ['few', 'many']);
+  assert.deepEqual(of(demian).questions, [[1, 1], [0, 0]]);
+  assert.deepEqual(questionsOf({questions: of.questions}, of(demian))[0], {text: '고전 문학 추천', url: 'https://www.genrank.com/ko-kr/q/many', responses: 6, mentions: 1});
+  assert.deepEqual(buildExposure({results: list.slice(0, 2), rankings: [], books: [demian]})(demian).questions, []);
+  assert.deepEqual(questionsOf({}, {id: 'old'}), [], '질문 목록이 없는 예전 자료도 열린다');
+  assert.deepEqual(questionsOf({}, undefined), [], '이번 자료에서 빠진 책도 열린다');
+});
+
+test('나온 책은 나온 질문만 먼저 보이고, 안 나온 책은 질문 3개를 먼저 보인다', () => {
+  const data = JSON.parse(readFileSync(new URL('../src/catalog.json', import.meta.url)));
+  for (const b of data.books) {
+    const {none, first, more, count} = askedOf(data, b);
+    assert.deepEqual([...first, ...more], questionsOf(data, b), `${b.title}: 빠지는 질문이 없다`);
+    if (b.exposure.status === 'pending') continue;
+    assert.equal(none, b.exposure.status === 'unobserved', b.title);
+    assert(first.length >= 1 && first.length <= 3, b.title);
+    assert(none || first.every(q => q.mentions > 0), `${b.title}: 0개인 질문은 펼쳐야 보인다`);
+    assert.equal(count(first[0]), none ? `답변 ${first[0].responses}개` : `답변 ${first[0].responses}개 중 ${first[0].mentions}개`);
   }
 });

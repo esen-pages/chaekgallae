@@ -1,5 +1,5 @@
 // 화면. 스튜디오(제미나이) 디자인을 바탕으로 했고, 지도 상태는 store.mjs, 자리 계산은 layout.mjs가 맡는다.
-import {getReasons, loadCatalog, normalize, pickFocus, points, recommend, searchBooks} from './adapter.mjs';
+import {askedOf, getReasons, loadCatalog, normalize, pickFocus, points, recommend, searchBooks} from './adapter.mjs';
 import {joinWords} from './words.mjs';
 import {curve, layout, slotsOf} from './layout.mjs';
 import * as store from './store.mjs';
@@ -419,9 +419,35 @@ function link(text, href, outside = true) {
 function evidenceSection(n) {
   const box = el('section', 'genrank-box'), e = exposureOf(n), stat = el('div', 'genrank-stat' + (e.rare ? ' is-rare' : ''), e.text), row = el('div', 'genrank-source-row');
   if (e.strong) stat.replaceChildren(e.before, el('strong', '', e.strong), e.after);
-  row.append(el('span', '', '출처 GenRank.com' + (e.week ? `, ${e.week} 주` : '')), link('원본 보기 ↗', data.genrankUrl));
-  box.append(el('div', 'panel-section-label', 'AI 답변 속 언급'), stat, el('p', 'genrank-detail', e.detail), row);
+  const source = el('span', '', e.week ? `, ${e.week} 주` : '');
+  source.prepend(link('출처 GenRank.com', data.genrankUrl));
+  row.append(source);
+  box.append(el('div', 'panel-section-label', 'AI 답변 속 언급'), stat, el('p', 'genrank-detail', e.detail), ...askedList(n), row);
   return box;
+}
+/** 언급 수를 센 질문들. 질문을 누르면 그 질문의 GenRank 페이지가 새 창으로 열린다. 나온 질문을 3개까지 먼저 보이고 나머지는 펼쳐서 본다. */
+function askedList(n) {
+  const {none, first, more, count} = askedOf(data, books.get(n.bookId));
+  if (!first.length) return []; // 판단 보류이거나 이번 자료에서 빠진 책
+  const list = part => {
+    const ul = el('ul');
+    for (const q of part) {
+      const li = el('li');
+      li.append(link(q.text, q.url), el('span', '', count(q)));
+      ul.append(li);
+    }
+    return ul;
+  };
+  const box = el('div', 'asked');
+  box.append(el('h3', '', 'AI에게 물은 질문'));
+  if (none) box.append(el('p', '', '이 질문들의 답변에는 없었어요.'));
+  box.append(list(first));
+  if (more.length) {
+    const details = el('details');
+    details.append(el('summary', '', '질문 더 보기'), list(more));
+    box.append(details);
+  }
+  return [box];
 }
 function aboutSection(n) {
   const b = books.get(n.bookId), section = el('section');

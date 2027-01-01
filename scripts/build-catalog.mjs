@@ -28,8 +28,8 @@ if (books.length !== table.size) throw new Error('책 표와 raw/books.json이 �
 const intros = readIntros(), bare = books.filter(b => !intros.has(b.name)).map(b => b.name);
 if (bare.length) throw new Error('data/intros.psv에 소개가 없는 책: ' + bare.join(', '));
 const exposureOf = gen ? buildExposure({...gen, books})
-  : () => ({exposure: {status: 'pending', mentions: null, responses: 0, cause: 'insufficient_sample', scope: 'GenRank 자료 연결 전'}});
-for (const b of books) b.exposure = exposureOf(b).exposure;
+  : () => ({exposure: {status: 'pending', mentions: null, responses: 0, cause: 'insufficient_sample', scope: 'GenRank 자료 연결 전'}, questions: []});
+for (const b of books) Object.assign(b, exposureOf(b)); // 전체 언급 수(exposure)와 질문별 언급 수(questions)
 
 const reasons = json('data/reasons.json'), measure = fitness(books), byId = new Map(books.map(b => [b.id, b])), groups = [];
 // 겹치는 점과 새로 만나는 점을 함께 적어 책마다 다른 문장이 되게 한다.
@@ -55,10 +55,11 @@ for (const b of books) for (const {id: reasonId, label} of reasons) {
 const catalog = {
   schemaVersion: 1, isMock: !gen, revision: new Date().toISOString().slice(0, 10), weekStart: gen?.week ?? null,
   genrankUrl: 'https://www.genrank.com/ko-kr/c/content-books',
+  questions: exposureOf.questions ?? [], // 질문은 여기 한 번만 적고, 책에는 [질문 번호, 언급 수]만 적는다
   ...(gen && {maxUnconfirmed: 1}),
   exampleBookIds: EXAMPLES.flatMap(t => books.find(b => b.name === t)?.id ?? []),
   books: books.map(b => ({id: b.id, title: b.name, author: b.author, pagePath: `book/${b.id}/`, source: b.url ? '한국어 위키백과' : null, sourceUrl: b.url, kind: b.fiction ? 'fiction' : 'nonfiction', genre: shelfOf(b), intro: intros.get(b.name),
-    themes: b.themes, exposure: b.exposure})),
+    themes: b.themes, exposure: b.exposure, questions: b.questions})),
   reasons: reasons.map(({id, label}) => ({id, label})), groups,
 };
 writeFileSync('src/catalog.json', JSON.stringify(catalog));
