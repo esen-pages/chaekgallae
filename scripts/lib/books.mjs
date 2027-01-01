@@ -16,6 +16,9 @@ const ALIASES = {
   '스티브 잡스': ['Steve Jobs'], '일론 머스크': ['Elon Musk'], '슈독': ['Shoe Dog', '슈 독'], '거의 모든 것의 역사': ['거의 모든 것의 짧은 역사', 'A Short History of Nearly Everything'],
   '블루 오션 전략': ['Blue Ocean Strategy'], '성공하는 사람들의 7가지 습관': ['성공하는 사람들의 7가지 습관 30주년 뉴에디션'], '이 땅에 태어나서': ['이 땅에 태어나서 (정주영)'],
   '해리 포터와 마법사의 돌': ['해리 포터'], '지킬 박사와 하이드 씨': ['지킬 박사와 하이드'],
+  '애크로이드 살인 사건': ['애크로이드 살해 사건'], '백년의 고독': ['백년 동안의 고독', 'One Hundred Years of Solitude'], '콜 미 바이 유어 네임': ['그해, 여름 손님', 'Call Me by Your Name'],
+  '얼음과 불의 노래': ['왕좌의 게임', 'A Game of Thrones'], '미스트본': ['Mistborn'], '어둠의 왼손': ['The Left Hand of Darkness'], '부의 추월차선': ['The Millionaire Fastlane'], '역행자': ['역행자 확장판'],
+  '마인드셋': ['Mindset'], '모든 주식을 소유하라': ['The Little Book of Common Sense Investing'], '권력의 조건': ['팀 오브 라이벌스', 'Team of Rivals'], '새뮤얼 존슨의 생애': ['존슨 전', '새뮤얼 존슨전', 'The Life of Samuel Johnson'],
 };
 
 /** 비교용 제목들: 전체 제목, 부제를 뗀 제목, 영어 제목. */
