@@ -1,4 +1,5 @@
 // data/books.psv에 적은 책의 조회수, 분류, 영어 제목, 문서 주소를 위키백과에서 받는다.
+// 거의 바뀌지 않는 정보라 data/books.json에 저장해 커밋한다. 책 표에 책을 더하거나 제목을 고쳤을 때만 다시 실행한다.
 import {createHash} from 'node:crypto';
 import {writeFileSync} from 'node:fs';
 import {pages} from './lib/wiki.mjs';
@@ -28,7 +29,9 @@ if (missing.length || wrong.length) {
   process.exit(1);
 }
 for (const {title} of offline) books.set(title, {id: 'x' + createHash('sha1').update(title).digest('hex').slice(0, 8), title, page: title, en: '', tags: [], url: null, views60: 0});
-writeFileSync('raw/books.json', JSON.stringify([...books.values()], null, 1));
+writeFileSync('raw/books.json', JSON.stringify([...books.values()], null, 1)); // 조회수까지 담은 전체 자료. 책을 고를 때 참고한다.
+// 추천 계산에 쓰는 값만 한 줄에 한 권씩 적어, 바뀐 책을 커밋에서 알아보기 쉽게 한다.
+writeFileSync('data/books.json', '[\n' + [...books.values()].map(({id, title, en, tags, url}) => JSON.stringify({id, title, en, tags, url})).join(',\n') + '\n]\n');
 console.log(`${table.length}권 중 ${books.size}권을 정리했습니다. 위키백과 문서가 없는 책은 ${offline.length}권입니다.`);
 const moved = [...books.values()].filter(b => b.page !== b.title);
 if (moved.length) console.log('넘겨주기로 찾은 제목:', moved.map(b => `${b.title} → ${b.page}`).join(', '));

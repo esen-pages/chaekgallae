@@ -23,8 +23,8 @@ function genrank() {
 
 const gen = genrank();
 const table = new Map(readTable().map(b => [b.title, b]));
-const books = json('raw/books.json').map(b => ({...b, ...table.get(b.title), tags: [...b.tags, ...table.get(b.title).genres], name: displayTitle(b.title)}));
-if (books.length !== table.size) throw new Error('책 표와 raw/books.json이 다릅니다. npm run collect를 먼저 실행해 주세요.');
+const books = json('data/books.json').map(b => ({...b, ...table.get(b.title), tags: [...b.tags, ...table.get(b.title).genres], name: displayTitle(b.title)}));
+if (books.length !== table.size || books.some(b => !table.has(b.title))) throw new Error('책 표와 data/books.json이 다릅니다. npm run collect를 먼저 실행해 주세요.');
 const intros = readIntros(), bare = books.filter(b => !intros.has(b.name)).map(b => b.name);
 if (bare.length) throw new Error('data/intros.psv에 소개가 없는 책: ' + bare.join(', '));
 const exposureOf = gen ? buildExposure({...gen, books})

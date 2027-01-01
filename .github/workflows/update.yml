@@ -1,0 +1,71 @@
+# GenRank에 새 주 자료가 나오면 src/catalog.json을 다시 계산해 커밋하고 배포한다.
+# 한 단계라도 실패하면 뒤의 단계가 실행되지 않아 지난주 자료와 사이트가 그대로 남는다.
+name: update
+on:
+  schedule:
+    - cron: '17 22 * * *' # 세계 표준시 22:17 = 한국 시각 매일 오전 7:17
+  workflow_dispatch: # Actions 화면에서 손으로 실행
+permissions:
+  contents: write # src/catalog.json 커밋
+  actions: write # deploy.yml 실행
+concurrency:
+  group: update # 두 번 겹쳐 돌면 하루 한도를 넘을 수 있다
+  cancel-in-progress: false
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false # 푸시 권한은 마지막 단계에서만 쓴다
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: 새 주 자료가 있는지 확인
+        id: check
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+        run: node scripts/check-week.mjs
+
+      # 아래는 새 주 자료가 있을 때만 실행한다.
+      - name: GenRank 자료 받기
+        if: steps.check.outputs.fresh == 'true'
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+        run: node scripts/sync-genrank.mjs # npm run sync는 .env 파일을 찾으므로 직접 실행한다
+      - name: 추천 다시 계산
+        if: steps.check.outputs.fresh == 'true'
+        env:
+          WEEK: ${{ steps.check.outputs.week }}
+        run: |
+          npm run catalog
+          # 확인한 주와 계산한 주가 다르면 멈춘다.
+          test "$(node -p 'JSON.parse(fs.readFileSync("src/catalog.json", "utf8")).weekStart')" = "$WEEK"
+      - name: 테스트와 빌드
+        if: steps.check.outputs.fresh == 'true'
+        run: |
+          npm ci --ignore-scripts
+          npm test
+          npm run build
+      - name: 커밋하고 배포 시작
+        if: steps.check.outputs.fresh == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEEK: ${{ steps.check.outputs.week }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add src/catalog.json
+          git commit -m "Update GenRank data to the week of $WEEK"
+          gh auth setup-git
+          git push origin HEAD:main
+          # 이 토큰으로 푸시하면 deploy.yml이 저절로 실행되지 않아서 직접 실행한다. 잠깐 실패하면 다시 해 본다.
+          for wait in 5 15 30 0; do
+            gh workflow run deploy.yml --ref main && exit 0
+            sleep "$wait"
+          done
+          echo '::error::새 자료는 커밋했지만 배포를 시작하지 못했습니다. Actions에서 deploy를 직접 실행해 주세요.'
+          exit 1
