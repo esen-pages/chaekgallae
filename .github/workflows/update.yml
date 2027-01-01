@@ -1,4 +1,4 @@
-# GenRank에 새 주 자료가 나오면 src/catalog.json을 다시 계산해 커밋하고 배포한다.
+# GenRank에 새 주 자료가 나오면 도서, 카페, 음악을 차례로 다시 계산해 각각 커밋하고 배포한다.
 # 한 단계라도 실패하면 뒤의 단계가 실행되지 않아 지난주 자료와 사이트가 그대로 남는다.
 name: update
 on:
@@ -63,6 +63,72 @@ jobs:
           gh auth setup-git
           git push origin HEAD:main
           # 이 토큰으로 푸시하면 deploy.yml이 저절로 실행되지 않아서 직접 실행한다. 잠깐 실패하면 다시 해 본다.
+          for wait in 5 15 30 0; do
+            gh workflow run deploy.yml --ref main && exit 0
+            sleep "$wait"
+          done
+          echo '::error::새 자료는 커밋했지만 배포를 시작하지 못했습니다. Actions에서 deploy를 직접 실행해 주세요.'
+          exit 1
+
+  # 카페와 음악. 도서가 실패해도 실행하고, 카페가 실패해도 음악은 이어서 한다.
+  # 한도가 모자라면 받지 않고 다음 날 다시 확인하므로, 기본 키에서는 며칠에 나눠 갱신된다.
+  places:
+    needs: update
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 1 # 함께 돌면 남은 한도를 잘못 세고 커밋이 부딪힐 수 있다
+      matrix:
+        part: [cafes, music]
+    env:
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main # 앞에서 커밋한 새 자료까지 받는다
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: 새 주 자료가 있는지 확인
+        id: check
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+        run: node scripts/check-places.mjs "$PART"
+      - name: GenRank 자료 받기
+        if: steps.check.outputs.fresh == 'true'
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+        run: node scripts/sync-places.mjs "$PART"
+      - name: 화면용 자료 만들기
+        if: steps.check.outputs.fresh == 'true'
+        env:
+          WEEK: ${{ steps.check.outputs.week }}
+        run: |
+          node scripts/build-places.mjs "$PART"
+          # 확인한 주와 만든 자료의 주가 다르면 멈춘다.
+          test "$(node -p 'JSON.parse(fs.readFileSync(`src/${process.env.PART}.json`, "utf8")).weekStart')" = "$WEEK"
+      - name: 테스트와 빌드
+        if: steps.check.outputs.fresh == 'true'
+        run: |
+          npm ci --ignore-scripts
+          npm test
+          npm run build
+      - name: 커밋하고 배포 시작
+        if: steps.check.outputs.fresh == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEEK: ${{ steps.check.outputs.week }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "src/$PART.json"
+          git commit -m "Update GenRank $PART data to the week of $WEEK"
+          gh auth setup-git
+          git push origin HEAD:main
           for wait in 5 15 30 0; do
             gh workflow run deploy.yml --ref main && exit 0
             sleep "$wait"

@@ -23,6 +23,8 @@ npm ci --ignore-scripts
 cp .env.example .env   # GenRank 키 입력
 npm run sync           # GenRank 데이터 받기 (키 필요)
 npm run catalog        # 추천 계산 → src/catalog.json
+npm run sync:places    # 카페와 음악 데이터 받기 (키 필요)
+npm run places         # 카페와 음악 정리 → src/cafes.json, src/music.json
 npm test
 npm run dev            # dist/ 생성 후 로컬 미리보기
 ```
@@ -30,23 +32,27 @@ npm run dev            # dist/ 생성 후 로컬 미리보기
 책 정보(영어 제목, 분류, 문서 주소)는 `data/books.json`에 저장해 두었습니다. `data/books.psv`에 책을 더하거나 제목을 고쳤을 때만 `npm run collect`로 위키백과에서 다시 받습니다.
 
 ## 쓴 GenRank API
-[GenRank API v2](https://www.genrank.com/api/v2/docs.md)의 경로 3개를 `GET`으로 호출합니다. 주소는 모두 `https://www.genrank.com`으로 시작합니다.
+[GenRank API v2](https://www.genrank.com/api/v2/docs.md)의 경로 6개를 `GET`으로 호출합니다. 주소는 모두 `https://www.genrank.com`으로 시작합니다.
 
 | 경로 | 받는 것 | 쓰는 곳 |
 | --- | --- | --- |
 | `/api/v2/categories/content-books/questions` | 도서 질문 목록 | 응답을 받을 질문 고르기 |
-| `/api/v2/questions/results` | 질문별 AI 응답과 측정 주 | 책마다 AI 답변 몇 개 중 몇 개에 나왔는지 세기. 화면의 언급 수와 추천 점수에 들어갑니다 |
-| `/api/v2/categories/content-books/rankings` | 도서 주간 순위 | 관련 질문의 답변에 없던 책이 순위에는 나왔는지 확인하기 |
+| `/api/v2/questions/results` | 도서·지역별 카페·음악 질문의 AI 응답과 측정 주 | 책마다 AI 답변 몇 개 중 몇 개에 나왔는지 세기. 화면의 언급 수와 추천 점수에 들어갑니다. 카페와 아티스트도 같은 방법으로 셉니다 |
+| `/api/v2/categories/content-books/rankings` | 도서 주간 순위 | 관련 질문의 답변에 없던 책이 순위에는 나왔는지 확인하기, 새 주 자료가 나왔는지 확인하기 |
+| `/api/v2/categories/places-cafes/rankings` | 전국 카페 순위 상위 10곳 | 프랜차이즈가 몇 곳인지 세기 |
+| `/api/v2/regions` | 지역 이름과 지역마다 측정하는 업종 | 카페 질문이 있는 지역 고르기 |
+| `/api/v2/runs` | 주마다 측정이 끝났는지 | 자동 갱신을 시작해도 되는지 확인하기 |
 
-호출은 [scripts/sync-genrank.mjs](scripts/sync-genrank.mjs)가 하고, 언급 수는 [scripts/lib/exposure.mjs](scripts/lib/exposure.mjs)가 셉니다. 계산한 결과만 `src/catalog.json`에 저장하므로 브라우저는 API를 부르지 않습니다. API 키와 원본 응답은 저장소에 올리지 않습니다.
+호출은 [scripts/sync-genrank.mjs](scripts/sync-genrank.mjs)(도서), [scripts/sync-places.mjs](scripts/sync-places.mjs)(카페와 음악), [scripts/lib/week.mjs](scripts/lib/week.mjs)(새 주 확인)가 하고, 언급 수는 [scripts/lib/exposure.mjs](scripts/lib/exposure.mjs)가 셉니다. 계산한 결과만 `src/catalog.json`, `src/cafes.json`, `src/music.json`에 저장하므로 브라우저는 API를 부르지 않습니다. API 키와 원본 응답은 저장소에 올리지 않습니다.
 
 ## 매주 자동 갱신
 [update.yml](.github/workflows/update.yml)이 매일 오전 7시 17분쯤(한국 시각) GenRank에 새 주 자료가 나왔는지 확인합니다. GitHub 사정으로 조금 늦게 시작할 수 있습니다.
 
-- **새 자료가 없으면** 순위 API를 한 건만 부르고 끝납니다. 커밋과 배포는 하지 않습니다.
-- **새 주의 측정이 끝났으면** GenRank 자료를 새로 받아 AI 언급 수와 추천을 다시 계산합니다. 테스트와 빌드를 통과하면 `src/catalog.json`만 커밋하고 배포합니다.
+- **새 자료가 없으면** 확인만 하고 끝납니다. 커밋과 배포는 하지 않습니다.
+- **새 주의 측정이 끝났으면** GenRank 자료를 새로 받아 다시 계산합니다. 테스트와 빌드를 통과하면 계산한 파일만 커밋하고 배포합니다.
 - **커밋 전에 실패하면** 커밋과 배포를 하지 않아 지난주 자료와 사이트가 그대로 남고, 다음 날 다시 확인합니다.
-- **하루 한도(100건)가 부족하면** 자료를 받지 않고 다음 날로 미룹니다. 전체를 받는 데 약 86건이 듭니다.
+- **도서, 카페, 음악은 따로 갱신합니다.** 한쪽이 실패해도 나머지는 갱신됩니다.
+- **한도가 부족하면** 자료를 받지 않고 다음 날로 미룹니다. 도서는 약 86건, 카페는 77건, 음악은 42건이 들어서, 기본 키(하루 100건)로는 사흘에 나눠 갱신됩니다.
 
 GitHub의 Actions → update → Run workflow로 바로 실행할 수도 있습니다. API 키는 저장소의 Actions 비밀 값 `GENRANK_API_KEY`에서만 읽습니다.
 
