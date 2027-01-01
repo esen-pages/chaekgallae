@@ -34,7 +34,7 @@
       </svg>
       <span>책갈래</span>
     </button>
-    <span id="header-sample-note" class="header-sample-note hidden">GenRank 자료 연결 전</span>
+    <span id="header-sample-note" class="header-sample-note hidden"></span>
   </div>
 
   <nav class="header-nav" aria-label="주요 메뉴">
@@ -46,26 +46,6 @@
     <button id="new-map-btn" class="nav-btn hidden" type="button">새 지도</button>
   </nav>
 </header>
-
-<!-- Loading View -->
-<main id="loading-view" class="full-state hidden" aria-live="polite">
-  <div class="state-card">
-    <div class="state-spinner" aria-hidden="true"></div>
-    <h1 class="state-title">책 지도를 불러오는 중이에요</h1>
-    <p class="state-desc">잠시만 기다려 주세요.</p>
-  </div>
-</main>
-
-<!-- Error View -->
-<main id="error-view" class="full-state hidden" role="alert">
-  <div class="state-card">
-    <h1 class="state-title">데이터를 불러오지 못했어요</h1>
-    <p class="state-desc">
-      인터넷 연결을 확인한 뒤 다시 시도해 주세요.
-    </p>
-    <button id="retry-load-btn" class="btn-primary" type="button">다시 시도</button>
-  </div>
-</main>
 
 <!-- Start Screen -->
 <main id="start-view" class="start-view">
@@ -247,6 +227,26 @@
   </div>
 
   <a class="map-source" href="https://www.genrank.com/ko-kr/c/content-books" target="_blank" rel="noopener noreferrer">출처 GenRank.com</a>
+</main>
+
+<!-- Loading View -->
+<main id="loading-view" class="full-state hidden" aria-live="polite">
+  <div class="state-card">
+    <div class="state-spinner" aria-hidden="true"></div>
+    <h1 class="state-title">책 지도를 불러오는 중이에요</h1>
+    <p class="state-desc">잠시만 기다려 주세요.</p>
+  </div>
+</main>
+
+<!-- Error View -->
+<main id="error-view" class="full-state hidden" role="alert">
+  <div class="state-card">
+    <h1 class="state-title">데이터를 불러오지 못했어요</h1>
+    <p class="state-desc">
+      인터넷 연결을 확인한 뒤 다시 시도해 주세요.
+    </p>
+    <button id="retry-load-btn" class="btn-primary" type="button">다시 시도</button>
+  </div>
 </main>
 
 <!-- Backdrop for drawers -->

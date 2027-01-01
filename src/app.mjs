@@ -606,6 +606,8 @@ async function boot() {
   const slow = setTimeout(() => setScreen('loading'), 400);
   try { data = await loadCatalog(); } catch { setScreen('error'); return; } finally { clearTimeout(slow); }
   books = new Map(data.books.map(b => [b.id, b]));
+  // 샘플 자료일 때만 안내 문구를 넣는다. 첫 HTML에 적어 두면 실제 자료가 없는 것처럼 읽힐 수 있다.
+  if (data.isMock) $('header-sample-note').textContent = 'GenRank 자료 연결 전';
   try { ({map, liked, notes} = store.load(localStorage)); } catch { /* 저장소를 막아 둔 브라우저 */ }
   $('start-week').textContent = $('info-data-note').textContent = data.isMock ? '아직 GenRank 자료를 연결하지 않았어요.' : `${data.weekStart} 주 자료예요.`;
   if (map || liked.length || Object.keys(notes).length) persist();

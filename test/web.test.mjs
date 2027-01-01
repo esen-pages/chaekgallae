@@ -97,3 +97,13 @@ test('한 줄 감상은 다듬어 저장하고 비우면 지운다', () => {
   assert.deepEqual(store.load(old).notes, {}, '감상이 없던 때 저장한 자료도 열린다');
   assert.deepEqual(store.load(broken).notes, {b: '좋다'});
 });
+
+test('자바스크립트 없이 읽는 첫 HTML에서 시작 화면이 가장 먼저 나온다', () => {
+  // dist/index.html은 src/index.html을 복사해 만들므로 원본을 검사한다. 배포할 때 테스트가 빌드보다 먼저 돌기 때문이다.
+  const html = readFileSync(new URL('../src/index.html', import.meta.url), 'utf8');
+  assert(!html.includes('자료 연결 전'), '샘플 자료 안내는 app.mjs가 필요할 때만 넣는다');
+  // id가 나오는 위치를 견준다. 로딩과 오류 화면은 지우지 않고 지도 화면 뒤에 둔다.
+  const order = ['start-view', 'map-view', 'loading-view', 'error-view'].map(id => html.indexOf(`id="${id}"`));
+  assert(order.every(i => i >= 0), '네 화면이 모두 있어야 한다');
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
+});
