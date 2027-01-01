@@ -1,5 +1,5 @@
 // src와 catalog.json으로 dist를 만든다: 앱, 책별 페이지, 공유 이미지, 안내 페이지, 사이트맵.
-import {pickFocus, recommend} from '../src/adapter.mjs';
+import {getReasons, pickFocus, recommend} from '../src/adapter.mjs';
 import {joinWords} from '../src/words.mjs';
 import {cpSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import sharp from 'sharp';
@@ -52,6 +52,33 @@ mkdirSync('dist/og', {recursive: true});
 await card('dist/og/home.png', '좋아한 책에서 뻗어 가는 독서 지도', '최근에 재밌게 읽은 책이 있나요?');
 writeFileSync('dist/index.html', readFileSync('dist/index.html', 'utf8').replace('<link rel="icon"', social('책갈래: 좋아한 책에서 뻗어 가는 독서 지도', DESC, SITE, SITE + 'og/home.png') + '\n<link rel="icon"'));
 
+// 시작 화면의 빈자리에 실제 추천과 측정 주를 넣는다. 화면과 같은 recommend()를 쓰므로 자료가 바뀌면 함께 바뀐다.
+function fillStart(html) {
+  const book = data.books.find(b => b.title === '데미안');
+  // 좋아한 이유에 따라 추천이 다르다. 여기서는 데미안의 첫 번째 이유(자아와 방황)를 쓴다.
+  const {items} = recommend(data, {bookId: book.id, reasonId: getReasons(data, book.id)[0].id});
+  const link = b => `<a href="./${esc(b.pagePath)}">${esc(b.title)}</a>`;
+  const parts = {
+    'start-next': `${link(book)} 다음에는 ${items.map(i => link(i.book)).join(', ')}`,
+    'start-week': data.weekStart ? `, ${esc(data.weekStart)} 주` : '',
+  };
+  for (const [name, text] of Object.entries(parts)) {
+    const mark = `<!-- build:${name} -->`;
+    if (!html.includes(mark)) throw new Error(`src/index.html에 ${mark} 자리가 없습니다.`); // 빈 줄로 배포되는 것을 막는다
+    html = html.replace(mark, () => text);
+  }
+  return html;
+}
+writeFileSync('dist/index.html', fillStart(readFileSync('dist/index.html', 'utf8')));
+
+// 시작 화면의 "전체 책 보기"가 여는 목록. 제목을 가나다순으로 놓는다.
+mkdirSync('dist/books', {recursive: true});
+writeFileSync('dist/books/index.html', page({
+  title: '전체 책 보기 | 책갈래', desc: `책갈래에서 시작할 수 있는 책 ${data.books.length}권입니다.`, path: 'books/', up: '../', image: 'og/home.png',
+  body: `<h1>전체 책 보기</h1><p>책갈래에서 시작할 수 있는 책 ${data.books.length}권이에요.</p>
+<ul>${[...data.books].sort((a, b) => a.title.localeCompare(b.title, 'ko')).map(b => `<li><a href="../${esc(b.pagePath)}">${esc(b.title)}</a>${b.author ? ` ${esc(b.author)}` : ''}</li>`).join('')}</ul>`,
+}));
+
 for (const b of data.books) {
   const groups = data.groups.filter(g => g.bookId === b.id);
   const desc = `${b.intro} 재밌게 읽었다면 이어지는 다음 책을 만나 보세요.`;
@@ -91,7 +118,7 @@ ${data.maxUnconfirmed ? '<li>너무 낯선 책만 나오지 않도록, 한 번�
 <h2>개인정보</h2><p>지도와 읽은 책, 한 줄 감상은 이 기기의 브라우저에만 저장돼요. 서버로 보내지 않습니다.</p>`,
 }));
 writeFileSync('dist/404.html', page({title: '페이지를 찾을 수 없어요 | 책갈래', desc: DESC, path: '', up: new URL(SITE).pathname, image: 'og/home.png', body: `<h1>페이지를 찾을 수 없어요</h1><p>주소가 바뀌었거나 이번 주 자료에서 빠진 책이에요.</p><a class="start btn-primary" href="${new URL(SITE).pathname}">처음으로</a>`}));
-const urls = ['', 'about/', ...data.books.map(b => b.pagePath)];
+const urls = ['', 'about/', 'books/', ...data.books.map(b => b.pagePath)];
 writeFileSync('dist/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${esc(SITE + u)}</loc></url>`).join('')}</urlset>`);
 writeFileSync('dist/robots.txt', `User-agent: *\nAllow: /\nSitemap: ${SITE}sitemap.xml\n`);
 console.log(`책 페이지 ${data.books.length}개를 dist에 만들었습니다.`);

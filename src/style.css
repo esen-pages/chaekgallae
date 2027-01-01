@@ -531,9 +531,33 @@ a:hover {
   right: 20px;
   bottom: 16px;
   margin: 0;
+  display: flex;
+  justify-content: center;
+  gap: 18px;
   font-size: 0.8125rem;
   color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+/* 검색창 아래 추천 한 줄. 아주 좁은 화면에서만 책 제목 사이에서 줄이 바뀐다. */
+.start-next {
+  margin: 16px 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--ink-muted);
   text-align: center;
+}
+
+.start-next a {
+  white-space: nowrap;
+}
+
+@media (max-width: 389px) {
+  .start-next {
+    margin-inline: -12px; /* 글자를 줄이는 대신 양옆 여백을 조금 쓴다 */
+    font-size: 0.75rem;
+    letter-spacing: -0.02em;
+  }
 }
 
 /* --- Flying Title Transition Element --- */
