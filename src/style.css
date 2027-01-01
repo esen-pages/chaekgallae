@@ -1839,8 +1839,36 @@ a:hover {
   font-size: 1.0625rem;
 }
 
+.book-page .book-mention {
+  margin: 0 0 24px;
+  font-size: 0.9375rem;
+}
+
+.book-page .book-mention strong {
+  color: var(--ink-primary);
+}
+
+.book-source {
+  display: inline-block; /* 출처와 측정 주가 한 덩어리로 줄을 바꾼다 */
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+}
+
 .book-page .start {
   margin: 0;
+}
+
+.book-page .book-how {
+  margin: 4px 0 0;
+  font-size: 0.9375rem;
+  color: var(--ink-muted);
+}
+
+.book-page .book-note {
+  margin: 28px 0 0;
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
 }
 
 .book-page .book-ask {
@@ -1884,6 +1912,104 @@ a:hover {
 
 .book-page li a:hover {
   text-decoration: underline;
+}
+
+/* 추천 책: 제목과 점수를 양 끝에, 그 아래에 저자와 이유를 둔다. */
+.rec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rec-score {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.rec-score strong {
+  font-size: 0.9375rem;
+  color: var(--ink-primary);
+}
+
+.book-page .rec-author {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+}
+
+.book-page .rec-why {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+}
+
+/* 점수 풀이. details라서 자바스크립트 없이도 펼쳐진다. */
+.book-page summary {
+  display: inline-block;
+  padding: 11px 0;
+  font-size: 0.8125rem;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+/* 꺾은 모서리로 그린 화살표. 접혀 있으면 아래, 펼치면 위를 가리킨다. */
+.book-page summary::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 8px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-3px) rotate(45deg);
+}
+
+.book-page details[open] summary::after {
+  transform: rotate(225deg);
+}
+
+.book-page dl {
+  margin: 0 0 4px;
+  padding: 10px 14px;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.book-page dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 16px;
+}
+
+.book-page dt {
+  flex: 1;
+  min-width: 0;
+}
+
+.book-page dl > .is-main {
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.book-page dl > * + .is-main {
+  margin-top: 10px;
+}
+
+.book-page dd {
+  flex-shrink: 0;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.book-page .rec-more {
+  flex: 0 0 100%; /* 점수 아래 줄 전체를 쓴다 */
+  font-weight: 400;
+  color: var(--ink-muted);
 }
 
 .doc-footer {

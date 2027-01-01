@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {displayTitle, readTable, shelfOf, titleKeys} from '../scripts/lib/books.mjs';
 import {buildExposure, isRelated} from '../scripts/lib/exposure.mjs';
 import {pickExamples} from '../scripts/lib/examples.mjs';
+import {explainer} from '../scripts/lib/explain.mjs';
 import {TIE, fitness, order, splitThemes} from '../scripts/lib/rank.mjs';
 import {getReasons, points, recommend, searchBooks} from '../src/adapter.mjs';
 
@@ -153,5 +154,15 @@ test('시작 화면 예시는 자주 말한 책에서 덜 말한 추천 책으�
     assert.notEqual(to.author, from.author);
     assert(rate(to) < rate(from) / 2, `${from.title} → ${to.title}`);
     assert(recommend(data, {bookId: from.id, reasonId: reason.id}).items.some(i => i.bookId === to.id), '화면에 적은 이유로 실제 추천되는 책이다');
+  }
+});
+
+test('모든 추천에서 항목별 점수의 합이 추천 점수와 같다', () => {
+  const data = JSON.parse(readFileSync(new URL('../src/catalog.json', import.meta.url))), explain = explainer(data, readTable());
+  const sum = o => Object.values(o).reduce((s, v) => s + v, 0);
+  for (const g of data.groups) for (const c of g.candidates) {
+    const {parts, shown} = explain(g.bookId, g.reasonId, c.bookId), name = `${g.bookId}/${g.reasonId}/${c.bookId}`;
+    assert(Math.abs(sum(parts) - c.score) < 0.00051, `${name}: ${sum(parts)} / ${c.score}`); // 저장할 때 소수 셋째 자리까지 반올림했다
+    assert.equal(sum(shown), points(c.score), `${name}: 화면에 보이는 항목의 합`);
   }
 });

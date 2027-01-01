@@ -11,6 +11,7 @@ const OTHER_KIND = 0.1;  // 소설에서 비소설로(또는 반대로) 넘어�
 /**
  * 두 책이 얼마나 맞는지 재는 함수를 만든다. 책은 {themes, reasons, fiction}. focus는 이유에 적힌 주제들이다.
  * 겹치는 주제가 드물수록, 그리고 고른 이유가 후보에서 두드러질수록 점수가 높다.
+ * parts는 점수를 이루는 항목이다: reason 이유가 뚜렷한 정도, overlap 겹치는 주제, focus 고른 이유의 주제, kind 소설과 비소설 차이.
  */
 export function fitness(books) {
   const count = new Map();
@@ -21,8 +22,8 @@ export function fitness(books) {
     const strength = b.reasons[reasonId] ?? 0;
     const shared = a.themes.filter(t => b.themes.includes(t)).sort((x, y) => weight(y) - weight(x));
     const overlap = shared.reduce((s, t) => s + weight(t), 0) / (size(a) * size(b));
-    return {shared, fit: strength < 2 ? 0 : (strength - 2) * 0.5 + 2 * overlap
-      + (shared.some(t => focus.includes(t)) ? FOCUS : 0) - (a.fiction !== b.fiction ? OTHER_KIND : 0)};
+    const parts = {reason: (strength - 2) * 0.5, overlap: 2 * overlap, focus: shared.some(t => focus.includes(t)) ? FOCUS : 0, kind: a.fiction !== b.fiction ? -OTHER_KIND : 0};
+    return {shared, parts, fit: strength < 2 ? 0 : parts.reason + parts.overlap + parts.focus + parts.kind};
   };
 }
 
@@ -47,7 +48,8 @@ export const lowExposure = e => e.status === 'measured' ? 1 - Math.min(1, e.ment
 export function order(candidates) {
   const count = new Map();
   const list = candidates.filter(c => c.fit >= MIN_FIT)
-    .map(c => ({...c, score: c.fit + TIE * lowExposure(c.exposure)}))
+    .map(c => ({...c, ai: TIE * lowExposure(c.exposure)}))
+    .map(({ai, ...c}) => ({...c, parts: {...c.parts, ai}, score: c.fit + ai})) // ai: AI가 덜 말한 만큼 더한 점수
     .sort((a, b) => b.score - a.score)
     .filter(c => !c.genre || count.set(c.genre, (count.get(c.genre) ?? 0) + 1).get(c.genre) <= PER_GENRE);
   return spread(list, c => c.author, KEEP);

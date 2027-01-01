@@ -1,7 +1,9 @@
 // src와 catalog.json으로 dist를 만든다: 앱, 책별 페이지, 공유 이미지, 안내 페이지, 사이트맵.
-import {pickFocus, recommend} from '../src/adapter.mjs';
+import {pickFocus, points, recommend} from '../src/adapter.mjs';
 import {joinWords} from '../src/words.mjs';
+import {readTable} from './lib/books.mjs';
 import {pickExamples} from './lib/examples.mjs';
+import {explainer} from './lib/explain.mjs';
 import {cpSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import sharp from 'sharp';
 
@@ -80,18 +82,42 @@ writeFileSync('dist/books/index.html', page({
 <ul>${[...data.books].sort((a, b) => a.title.localeCompare(b.title, 'ko')).map(b => `<li><a href="../${esc(b.pagePath)}">${esc(b.title)}</a>${b.author ? ` ${esc(b.author)}` : ''}</li>`).join('')}</ul>`,
 }));
 
+// 책 페이지의 AI 언급 수와 추천 점수 풀이. 수치 옆에는 늘 측정 주를 적는다.
+const explain = explainer(data, readTable());
+const week = data.weekStart ? `${esc(data.weekStart)} 주` : 'GenRank 자료 연결 전';
+const HOLD = '제목이 겹치거나 답변이 적어 판단 보류예요.';
+function mentionLine(e) {
+  const text = e.status === 'measured' ? `AI 답변 ${e.responses}개 중 <strong>${e.mentions}개</strong>에서 언급됐어요.`
+    : e.status === 'unobserved' ? `AI 답변 ${e.responses}개에는 없던 책이에요.` : HOLD;
+  return `<p class="book-mention">${text} <span class="book-source"><a href="${esc(data.genrankUrl)}">출처 GenRank.com</a>, ${week}</span></p>`;
+}
+function aiText(e) {
+  if (e.status === 'measured') return `AI 답변 ${e.responses}개 중 ${e.mentions}개에서 나왔어요 (${week}). 덜 나온 책일수록 점수를 더 받아요.`;
+  return (e.status === 'unobserved' ? `답변에 없음: AI 답변 ${e.responses}개에서 보이지 않아` : '판단 보류: 제목이 겹치거나 답변이 적어') + ` 중간 점수를 받았어요 (${week}).`;
+}
+function scoreDetails(from, reasonId, c) {
+  const {shown, shared, focus} = explain(from.id, reasonId, c.bookId), reason = data.reasons.find(r => r.id === reasonId).label;
+  const taste = (shown.reason ?? 0) + (shown.overlap ?? 0) + (shown.focus ?? 0);
+  const row = (text, value, name = '', more = '') => value ? `<div${name && ` class="${name}"`}><dt>${text}</dt><dd>${value > 0 ? '+' : '−'}${Math.abs(value)}점</dd>${more && `<dd class="rec-more">${more}</dd>`}</div>` : ''; // 0점은 숨긴다
+  return `<details><summary>점수 자세히 보기</summary><dl>${row('취향', taste, 'is-main')}${row(`‘${esc(reason)}’ 면이 특히 뚜렷해요.`, shown.reason)}${row(`겹치는 주제: ${esc(shared.join(', '))}`, shown.overlap)}${row(`고른 이유의 주제를 함께 다뤄요: ${esc(focus.join(', '))}`, shown.focus)}${row('AI 언급', shown.ai, 'is-main', aiText(c.exposure))}${row('소설과 비소설을 넘나들어 뺀 점수', shown.kind, 'is-main')}</dl></details>`;
+}
+const recommendation = (from, reasonId, c) => `<li><div class="rec-head"><a href="../../${esc(c.book.pagePath)}">${esc(c.book.title)}</a><span class="rec-score"><strong>${points(c.score)}점</strong> / 100점</span></div>
+${c.book.author ? `<p class="rec-author">${esc(c.book.author)}</p>` : ''}<p class="rec-why">${esc(c.why)}</p>${scoreDetails(from, reasonId, c)}</li>`;
+
 for (const b of data.books) {
   const groups = data.groups.filter(g => g.bookId === b.id);
   const desc = `${b.intro} 재밌게 읽었다면 이어지는 다음 책을 만나 보세요.`;
-  const evidence = e => e.status === 'measured' ? ` AI 답변 ${e.responses}개 중 ${e.mentions}개에서 언급됐어요.` : e.status === 'unobserved' ? ` AI 답변 ${e.responses}개에서는 보이지 않았어요.` : '';
   mkdirSync('dist/' + b.pagePath, {recursive: true});
   writeFileSync(`dist/${b.pagePath}index.html`, page({
     title: `『${b.title}』 다음에 읽을 책 | 책갈래`, desc, path: b.pagePath, up: '../../', image: `og/${b.id}.png`, kind: 'book-page',
     body: `<h1>${esc(b.title)}</h1>${b.author ? `<p class="book-author">${esc(b.author)}</p>` : ''}
 <p class="book-intro">${esc(b.intro)}</p>
+${mentionLine(b.exposure)}
 <a class="start btn-primary" href="../../?book=${encodeURIComponent(b.id)}">이 책에서 지도 시작하기</a>
 <p class="book-ask">이 책의 어떤 점이 좋았나요? 좋아한 점에 따라 다음 책이 달라져요.</p>
-${groups.map(g => `<section><h2>${esc(joinWords(pickFocus(data, b.id, g.reasonId)) || data.reasons.find(r => r.id === g.reasonId).label)}</h2><ul>${recommend(data, {bookId: b.id, reasonId: g.reasonId}).items.map(c => `<li><a href="../../${esc(books.get(c.bookId).pagePath)}">${esc(books.get(c.bookId).title)}</a><br>${esc(c.why + evidence(c.exposure ?? books.get(c.bookId).exposure))}</li>`).join('')}</ul></section>`).join('\n')}${b.sourceUrl ? `\n<p><a href="${esc(b.sourceUrl)}">${esc(b.source)}에서 이 책 보기</a></p>` : ''}`,
+<p class="book-how">취향이 맞는 책을 먼저 찾고, 비슷하면 AI가 덜 말한 책을 앞에 둬요.</p>
+${groups.map(g => `<section><h2>${esc(joinWords(pickFocus(data, b.id, g.reasonId)) || data.reasons.find(r => r.id === g.reasonId).label)}</h2><ul>${recommend(data, {bookId: b.id, reasonId: g.reasonId}).items.map(c => recommendation(b, g.reasonId, c)).join('\n')}</ul></section>`).join('\n')}
+<p class="book-note">지도에서는 지금까지 고른 책도 반영되어 점수가 조금 다를 수 있어요.</p>${b.sourceUrl ? `\n<p><a href="${esc(b.sourceUrl)}">${esc(b.source)}에서 이 책 보기</a></p>` : ''}`,
   }));
 }
 // 이미지 변환은 여러 장을 함께 처리한다.
