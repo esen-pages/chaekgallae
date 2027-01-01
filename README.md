@@ -29,7 +29,15 @@ npm run dev            # dist/ 생성 후 로컬 미리보기
 ```
 
 ## 쓴 GenRank API
-도서 질문별 AI 응답과 주간 순위를 씁니다. 호출 경로는 [scripts/sync-genrank.mjs](scripts/sync-genrank.mjs)에 있습니다.
+[GenRank API v2](https://www.genrank.com/api/v2/docs.md)의 경로 3개를 `GET`으로 호출합니다. 주소는 모두 `https://www.genrank.com`으로 시작합니다.
+
+| 경로 | 받는 것 | 쓰는 곳 |
+| --- | --- | --- |
+| `/api/v2/categories/content-books/questions` | 도서 질문 목록 | 응답을 받을 질문 고르기 |
+| `/api/v2/questions/results` | 질문별 AI 응답과 측정 주 | 책마다 AI 답변 몇 개 중 몇 개에 나왔는지 세기. 화면의 언급 수와 추천 점수에 들어갑니다 |
+| `/api/v2/categories/content-books/rankings` | 도서 주간 순위 | 관련 질문의 답변에 없던 책이 순위에는 나왔는지 확인하기 |
+
+호출은 [scripts/sync-genrank.mjs](scripts/sync-genrank.mjs)가 하고, 언급 수는 [scripts/lib/exposure.mjs](scripts/lib/exposure.mjs)가 셉니다. 계산한 결과만 `src/catalog.json`에 저장하므로 브라우저는 API를 부르지 않습니다. API 키와 원본 응답은 저장소에 올리지 않습니다.
 
 ## 데이터 출처
 - 출처 GenRank.com
