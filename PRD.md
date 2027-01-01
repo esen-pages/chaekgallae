@@ -174,10 +174,11 @@
 | 국립중앙도서관 [ISBN 서지정보](https://www.nl.go.kr/NL/contents/N31101030500.do) | ISBN과 주제 분류(KDC) 보완. 키가 나오면 추가 |
 | [GenRank API v2](https://www.genrank.com/api/v2/docs.md) | 도서 질문별 AI 응답, 주간 순위, 측정 주 |
 
-1. Node.js 스크립트가 도서 데이터와 GenRank 데이터를 받는다.
+1. Node.js 스크립트가 도서 데이터와 GenRank 데이터를 받는다. 도서 데이터는 거의 바뀌지 않아 `data/books.json`에 저장해 두고, 책 표를 고쳤을 때만 다시 받는다.
 2. 책·이유별 후보와 취향 점수, AI 언급률을 미리 계산해 `src/catalog.json`에 저장한다. 후보는 책 표 안에서만 골라 길이 계속 이어지게 한다.
-3. `main`에 푸시하면 GitHub Actions가 테스트를 돌리고 `dist/`를 만들어 GitHub Pages에 배포한다. GenRank 데이터는 지금 손으로 갱신한다. 매주 자동으로 갱신하고, 실패하면 지난주 결과를 유지하게 만들 예정이다.
-4. 브라우저는 미리 계산한 파일만 읽는다. 화면은 HTML, CSS, JavaScript로 만들고, 지도와 관심 도서는 `localStorage`에 저장한다.
+3. `main`에 푸시하면 GitHub Actions가 테스트를 돌리고 `dist/`를 만들어 GitHub Pages에 배포한다.
+4. GitHub Actions(`update.yml`)가 매일 한 번 GenRank에 새 주 자료가 나왔는지 확인한다. 그 주의 측정이 끝났고 API 한도가 충분할 때만 자료를 받아 다시 계산하고, 테스트와 빌드를 통과하면 `src/catalog.json`만 커밋해 배포한다. 커밋 전에 실패하면 지난주 결과를 유지하고 다음 날 다시 확인한다.
+5. 브라우저는 미리 계산한 파일만 읽는다. 화면은 HTML, CSS, JavaScript로 만들고, 지도와 관심 도서는 `localStorage`에 저장한다.
 
 GenRank 순위 항목에는 저자와 ISBN이 없고, 응답에서 추출한 항목에는 작가와 시리즈도 섞여 있다. 제목을 정규화해 맞추고, 애매하면 판단을 보류한다.
 
@@ -216,5 +217,6 @@ GenRank 순위 항목에는 저자와 ISBN이 없고, 응답에서 추출한 항
 - [ ] 책 표의 주제어와 강도, 책 소개 검토
 - [ ] 비교 시험과 기준값 조정: AI 가산점 0.35, 선택 점수 0.3, 최저 취향 점수 0.5, 최소 답변 12개
 - [ ] 2~3명에게 써 보게 하기, 실제 휴대폰에서 확인
-- [ ] GenRank 데이터 주간 자동 갱신
+- [x] GenRank 데이터 주간 자동 갱신 만들기
+- [ ] 새 주 자료가 나왔을 때 자동 커밋과 배포가 이어지는지 확인
 - [ ] 시연 영상과 제출
