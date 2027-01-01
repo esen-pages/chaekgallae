@@ -1847,6 +1847,75 @@ a:hover {
   color: var(--ink-inverse);
 }
 
+/* --- 책별 페이지: 첫 화면과 같은 너비, 제목 크기, 글자색을 쓴다 --- */
+.book-page {
+  max-width: 640px;
+  padding-bottom: 64px;
+}
+
+.book-page h1 {
+  margin: 40px 0 6px;
+  font-size: clamp(1.5rem, 4.2vw, 2.25rem);
+}
+
+.book-page .book-author {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--ink-muted);
+}
+
+.book-page .book-intro {
+  margin: 20px 0 24px;
+  font-size: 1.0625rem;
+}
+
+.book-page .start {
+  margin: 0;
+}
+
+.book-page .book-ask {
+  margin: 48px 0 0;
+  font-size: 0.9375rem;
+  color: var(--ink-muted);
+}
+
+.book-page h2 {
+  margin: 28px 0 0;
+  color: var(--accent);
+}
+
+.book-page ul {
+  padding: 0;
+  list-style: none;
+}
+
+.book-page li {
+  padding: 14px 0;
+  font-size: 0.875rem;
+  color: var(--ink-muted);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.book-page li + li {
+  margin: 0;
+}
+
+/* 추천 책 제목은 첫 화면의 예시처럼 굵은 글자로 보인다. */
+.book-page li a {
+  display: inline-block;
+  padding: 2px 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  color: var(--ink-primary);
+  text-decoration: none;
+}
+
+.book-page li a:hover {
+  text-decoration: underline;
+}
+
 .doc-footer {
   display: flex;
   flex-wrap: wrap;

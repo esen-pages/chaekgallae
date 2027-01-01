@@ -112,6 +112,11 @@ function rotateExamples() {
 
 /* --- 시작 화면과 검색 --- */
 function clearSearch() { $('book-search-input').value = ''; option = -1; renderSearch(); }
+/** 고른 책의 고유 주소(book/…/)로 간다. 지도는 그 페이지의 버튼으로 시작한다. */
+function openBookPage(book) {
+  clearSearch(); // 뒤로 가기로 돌아왔을 때 빈 검색창이 보이게 한다
+  location.href = './' + book.pagePath;
+}
 function closeResults() {
   show('search-results-list', false);
   $('book-search-input').setAttribute('aria-expanded', 'false');
@@ -125,7 +130,7 @@ function renderSearch() {
   if (query && !found.length) $('search-feedback').replaceChildren(
     el('strong', '', '아직 이 책에서 시작하는 지도가 없어요.'), el('div', '', '띄어쓰기는 달라도 괜찮아요. 다른 제목이나 저자 이름으로 찾아보세요.'));
   list.replaceChildren(...found.map((b, i) => {
-    const e = el('button', 'search-option' + (i === option ? ' is-active' : ''), '', () => begin(b, e));
+    const e = el('button', 'search-option' + (i === option ? ' is-active' : ''), '', () => openBookPage(b));
     e.id = 'search-opt-' + i;
     e.tabIndex = -1;
     e.setAttribute('role', 'option');
@@ -155,7 +160,7 @@ function searchKey(e) {
   const exact = same.length === 1 ? same[0] : null; // 제목을 끝까지 적었으면 다시 고르게 하지 않는다
   if (e.key === 'ArrowDown') { option = (option + 1) % found.length; renderSearch(); }
   else if (e.key === 'ArrowUp') { option = option <= 0 ? found.length - 1 : option - 1; renderSearch(); }
-  else if (found[option] || exact || found.length === 1) begin(found[option] ?? exact ?? found[0], input);
+  else if (found[option] || exact || found.length === 1) openBookPage(found[option] ?? exact ?? found[0]);
   else {
     renderSearch();
     const hint = el('div', 'search-dropdown-hint', `여러 권이 검색되었어요(${found.length}권). 아래 목록에서 책을 골라 주세요.`);

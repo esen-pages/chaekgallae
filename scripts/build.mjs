@@ -20,12 +20,12 @@ const social = (title, desc, url, image) => `<link rel="canonical" href="${esc(u
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(url)}">
 <meta property="og:image" content="${esc(image)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">`;
 const footer = up => `<footer class="doc-footer"><a href="${esc(data.genrankUrl)}">출처 GenRank.com</a>${data.weekStart ? `<span>${esc(data.weekStart)} 주</span>` : '<span>GenRank 자료 연결 전</span>'}<a href="${up}about/">추천 방법과 출처</a></footer>`;
-const page = ({title, desc, path, up, image, body}) => `<!doctype html>
+const page = ({title, desc, path, up, image, body, kind = ''}) => `<!doctype html>
 <html lang="ko" class="doc"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
 ${social(title, desc, SITE + path, SITE + image)}
 <link rel="icon" href="${up}icon.svg"><link rel="stylesheet" href="${up}style.css"></head>
-<body><main class="page"><a class="brand" href="${up}">책갈래</a>
+<body><main class="page${kind && ' ' + kind}"><a class="brand" href="${up}">책갈래</a>
 ${body}
 </main>${footer(up)}</body></html>`;
 
@@ -86,11 +86,11 @@ for (const b of data.books) {
   const evidence = e => e.status === 'measured' ? ` AI 답변 ${e.responses}개 중 ${e.mentions}개에서 언급됐어요.` : e.status === 'unobserved' ? ` AI 답변 ${e.responses}개에서는 보이지 않았어요.` : '';
   mkdirSync('dist/' + b.pagePath, {recursive: true});
   writeFileSync(`dist/${b.pagePath}index.html`, page({
-    title: `『${b.title}』 다음에 읽을 책 | 책갈래`, desc, path: b.pagePath, up: '../../', image: `og/${b.id}.png`,
-    body: `<h1>${esc(b.title)}</h1>${b.author ? `<p>${esc(b.author)}</p>` : ''}
-<p>${esc(b.intro)}</p>
-<p>이 책의 어떤 점이 좋았나요? 좋아한 점에 따라 다음 책이 달라져요.</p>
+    title: `『${b.title}』 다음에 읽을 책 | 책갈래`, desc, path: b.pagePath, up: '../../', image: `og/${b.id}.png`, kind: 'book-page',
+    body: `<h1>${esc(b.title)}</h1>${b.author ? `<p class="book-author">${esc(b.author)}</p>` : ''}
+<p class="book-intro">${esc(b.intro)}</p>
 <a class="start btn-primary" href="../../?book=${encodeURIComponent(b.id)}">이 책에서 지도 시작하기</a>
+<p class="book-ask">이 책의 어떤 점이 좋았나요? 좋아한 점에 따라 다음 책이 달라져요.</p>
 ${groups.map(g => `<section><h2>${esc(joinWords(pickFocus(data, b.id, g.reasonId)) || data.reasons.find(r => r.id === g.reasonId).label)}</h2><ul>${recommend(data, {bookId: b.id, reasonId: g.reasonId}).items.map(c => `<li><a href="../../${esc(books.get(c.bookId).pagePath)}">${esc(books.get(c.bookId).title)}</a><br>${esc(c.why + evidence(c.exposure ?? books.get(c.bookId).exposure))}</li>`).join('')}</ul></section>`).join('\n')}${b.sourceUrl ? `\n<p><a href="${esc(b.sourceUrl)}">${esc(b.source)}에서 이 책 보기</a></p>` : ''}`,
   }));
 }
