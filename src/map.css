@@ -1236,6 +1236,11 @@ a {
   gap: 22px;
 }
 
+/* 화면을 열 때 초점을 받는 자리. 누르는 곳이 아니어서 테두리를 그리지 않는다 */
+.taste-page .taste-page-scroll:focus-visible {
+  outline: none;
+}
+
 .taste-page-scroll {
   flex: 1;
   overflow-y: auto;
@@ -2553,13 +2558,15 @@ summary:focus-visible,
 }
 
 .method-page .how-part {
-  padding-bottom: 32px;
+  padding-bottom: 48px;
 }
 
 .method-page .how-part h3 {
-  margin-bottom: 8px;
+  margin-bottom: 12px;
   font-family: var(--font-sans);
-  font-size: 18px;
+  font-size: 24px;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
   font-weight: 700;
 }
 
@@ -2573,8 +2580,8 @@ summary:focus-visible,
 }
 
 .how-part h4 {
-  margin: 24px 0 6px;
-  font-size: 15px;
+  margin: 28px 0 6px;
+  font-size: 16px;
   font-weight: 700;
 }
 

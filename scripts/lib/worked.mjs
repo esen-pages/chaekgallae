@@ -23,11 +23,10 @@ export function workedExample(data, explain) {
     {name: '이유가 뚜렷함', value: shown.reason ?? 0, text: `‘${reason}’ 면이 『${to.title}』에서 두드러지는 만큼 더해요.`},
     {name: '고른 주제', value: shown.focus ?? 0, text: focus.length ? `고른 이유에 담긴 주제(${focus.join(', ')})를 함께 다뤄요.` : '고른 이유에 담긴 주제는 겹치지 않아요.'},
     {name: 'AI가 덜 말한 책', value: shown.ai ?? 0, text: ai},
-    {name: '다른 분야', value: shown.kind ?? 0, text: from.kind === to.kind ? `두 책 모두 ${kindName(to.kind)}이라 빼지 않아요.` : '소설과 비소설을 넘나들어 조금 빼요.'},
   ];
   // 세 권을 고른 차례. recommend는 점수 순서로 돌려주므로 까닭은 책의 분야와 장르로 적는다.
   const picks = items.map((i, n) => ({title: i.book.title, genre: i.book.genre, points: points(i.score),
-    why: !n ? '점수가 가장 높은 책이에요.' : i.book.kind !== from.kind ? `${kindName(from.kind)}만 이어지지 않게 고른 ${kindName(i.book.kind)}이에요.`
+    why: !n ? '점수가 가장 높은 책이에요.' : n === 2 && i.book.kind !== from.kind && items.slice(0, n).every(x => x.book.kind === from.kind) ? `${kindName(from.kind)}만 이어지지 않게 고른 ${kindName(i.book.kind)}이에요.`
       : items.slice(0, n).every(x => x.book.genre !== i.book.genre) ? '앞의 책과 장르가 달라요.' : '남은 책 중 점수가 높아요.'}));
   // 둘째 책보다 점수가 높은데도 첫 책과 장르가 같아서 건너뛴 책
   const picked = new Set(items.map(i => i.book.id));

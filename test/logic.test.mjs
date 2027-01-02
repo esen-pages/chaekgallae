@@ -77,7 +77,7 @@ test('주제를 이유마다 나눠 담고, 고른 주제를 다루는 책을 �
   assert.deepEqual(split, {self: ['자아'], growth: ['방황']});
   const c = {themes: ['자아', '바다'], reasons: {self: 2}, fiction: true}, fit = fitness([b, c]);
   assert(fit(b, c, 'self', ['자아']).fit > fit(b, c, 'self', ['방황']).fit);
-  assert(fit(b, {...c, fiction: false}, 'self').fit < fit(b, c, 'self').fit, '다른 분야는 조금 뒤로');
+  assert.equal(fit(b, {...c, fiction: false}, 'self').fit, fit(b, c, 'self').fit, '소설과 비소설을 넘나들어도 점수를 깎지 않는다');
 });
 
 test('책 표에 빠지거나 잘못 적은 값이 없다', () => {

@@ -26,8 +26,8 @@ test('성향 문장은 지수가 있을 때만 쓴다', () => {
   assert.equal(profileFact(data, {ready: false, left: 1}), null);
 });
 test('추천 원리에 적은 최대 점수가 계산식과 같다', () => {
-  const books = [{themes: ['가'], reasons: {r: 3}, fiction: true}, {themes: ['가'], reasons: {r: 3}, fiction: false}], {parts} = fitness(books)(books[0], books[1], 'r', ['가']);
-  const max = [parts.overlap, parts.reason, parts.focus, TIE, THEME_SHARE + AI_SHARE, parts.kind].map(n => Math.round(n / 3 * 100));
+  const books = [{themes: ['가'], reasons: {r: 3}}, {themes: ['가'], reasons: {r: 3}}], {parts} = fitness(books)(books[0], books[1], 'r', ['가']);
+  const max = [parts.overlap, parts.reason, parts.focus, TIE, THEME_SHARE + AI_SHARE].map(n => Math.round(n / 3 * 100));
   assert.deepEqual(SCORE_ITEMS.map(i => i.max), max);
 });
 test('실제 추천의 문장에 적힌 숫자가 자료와 같다', () => {

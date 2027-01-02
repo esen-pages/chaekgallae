@@ -337,7 +337,7 @@ function renderTaste() {
 }
 /** 추천 원리 전체 화면. 지도 위에 덮어 열므로 닫으면 보던 지도가 그대로 있다. */
 function openMethod() { $('method-body').replaceChildren(...howBody(context(), JSON.parse($('score-example').textContent))); $('method').showModal(); $('method-scroll').scrollTop = 0; }
-function openTaste(next) { if (!data) return; tab = next; setScreen('taste'); renderTaste(); $('taste-close').focus(); }
+function openTaste(next) { if (!data) return; tab = next; setScreen('taste'); renderTaste(); $('taste-scroll').focus(); }
 function closeTaste() {
   setScreen(back);
   if (back === 'map') { render(); view?.resize(); $('taste-btn').focus(); } else $('shelf-btn').focus();

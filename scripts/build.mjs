@@ -137,7 +137,7 @@ function scoreDetails(from, reasonId, c) {
   const {shown, shared, focus} = explain(from.id, reasonId, c.bookId), reason = data.reasons.find(r => r.id === reasonId).label;
   const taste = (shown.reason ?? 0) + (shown.overlap ?? 0) + (shown.focus ?? 0);
   const row = (text, value, name = '', more = '') => value ? `<div${name && ` class="${name}"`}><dt>${text}</dt><dd>${value > 0 ? '+' : '−'}${Math.abs(value)}점</dd>${more && `<dd class="rec-more">${more}</dd>`}</div>` : ''; // 0점은 숨긴다
-  return `<details><summary>점수 자세히 보기</summary><dl>${row('취향', taste, 'is-main')}${row(`‘${esc(reason)}’ 면이 특히 뚜렷해요.`, shown.reason)}${row(`겹치는 주제: ${esc(shared.join(', '))}`, shown.overlap)}${row(`고른 이유의 주제를 함께 다뤄요: ${esc(focus.join(', '))}`, shown.focus)}${row('AI 언급', shown.ai, 'is-main', aiText(c.exposure))}${row('소설과 비소설을 넘나들어 뺀 점수', shown.kind, 'is-main')}</dl></details>`;
+  return `<details><summary>점수 자세히 보기</summary><dl>${row('취향', taste, 'is-main')}${row(`‘${esc(reason)}’ 면이 특히 뚜렷해요.`, shown.reason)}${row(`겹치는 주제: ${esc(shared.join(', '))}`, shown.overlap)}${row(`고른 이유의 주제를 함께 다뤄요: ${esc(focus.join(', '))}`, shown.focus)}${row('AI 언급', shown.ai, 'is-main', aiText(c.exposure))}</dl></details>`;
 }
 const recommendation = (from, reasonId, c) => `<li><div class="rec-head"><a href="../../${esc(c.book.pagePath)}">${esc(c.book.title)}</a><span class="rec-score"><strong>${points(c.score)}점</strong> / 100점</span></div>
 ${c.book.author ? `<p class="rec-author">${esc(c.book.author)}</p>` : ''}<p class="rec-why">${esc(c.why)}</p>${scoreDetails(from, reasonId, c)}</li>`;
@@ -168,7 +168,7 @@ for (let i = 0; i < data.books.length; i += 8)
 const facts = weekFacts(data, JSON.parse(readFileSync('src/cafes.json', 'utf8')));
 const factList = facts.length ? `<h2>이번 주 자료에서 찾은 사실</h2><ul>${facts.map(f => `<li><strong>${esc(f.text)}</strong> ${esc(f.how)} <a href="${esc(f.url)}">출처 GenRank.com</a>, ${esc(f.week)} 주</li>`).join('\n')}</ul>\n` : '';
 const exampleList = example ? `<h2>점수를 매기는 과정</h2><p>『${esc(example.from)}』의 ‘${esc(example.reason)}’ 면이 좋았다고 골랐을 때, 『${esc(example.to)}』의 추천 점수는 ${example.total}점이에요. 아래 점수를 모두 더한 값이에요.</p>
-<ul>${example.rows.map(r => `<li><strong>${esc(r.name)} ${r.value < 0 ? '−' + -r.value : r.value}점</strong> ${esc(r.text)}</li>`).join('')}</ul>\n` : '';
+<ul>${example.rows.map(r => `<li><strong>${esc(r.name)} ${r.value}점</strong> ${esc(r.text)}</li>`).join('')}</ul>\n` : '';
 mkdirSync(OUT + '/about', {recursive: true});
 writeFileSync(OUT + '/about/index.html', page({
   title: '추천 방법과 출처 | 책갈래', desc: '책갈래가 책을 고르는 방법, 데이터 출처와 한계를 설명합니다.', path: 'about/', up: '../', image: 'og/home.png',

@@ -6,12 +6,11 @@ export const TIE = 0.35;        // 적합도 차이가 이보다 크면 노출�
 const KEEP = 16;         // 지금까지의 선택으로 다시 줄 세울 여유를 둔다
 const PER_GENRE = 8;     // 후보가 한 장르로만 차지 않게 한다
 const FOCUS = 0.3;       // 고른 이유에 적힌 주제를 후보도 다루면 더한다
-const OTHER_KIND = 0.1;  // 소설에서 비소설로(또는 반대로) 넘어가면 뺀다
 
 /**
- * 두 책이 얼마나 맞는지 재는 함수를 만든다. 책은 {themes, reasons, fiction}. focus는 이유에 적힌 주제들이다.
+ * 두 책이 얼마나 맞는지 재는 함수를 만든다. 책은 {themes, reasons}. focus는 이유에 적힌 주제들이다.
  * 겹치는 주제가 드물수록, 그리고 고른 이유가 후보에서 두드러질수록 점수가 높다.
- * parts는 점수를 이루는 항목이다: reason 이유가 뚜렷한 정도, overlap 겹치는 주제, focus 고른 이유의 주제, kind 소설과 비소설 차이.
+ * parts는 점수를 이루는 항목이다: reason 이유가 뚜렷한 정도, overlap 겹치는 주제, focus 고른 이유의 주제.
  */
 export function fitness(books) {
   const count = new Map();
@@ -22,8 +21,8 @@ export function fitness(books) {
     const strength = b.reasons[reasonId] ?? 0;
     const shared = a.themes.filter(t => b.themes.includes(t)).sort((x, y) => weight(y) - weight(x));
     const overlap = shared.reduce((s, t) => s + weight(t), 0) / (size(a) * size(b));
-    const parts = {reason: (strength - 2) * 0.5, overlap: 2 * overlap, focus: shared.some(t => focus.includes(t)) ? FOCUS : 0, kind: a.fiction !== b.fiction ? -OTHER_KIND : 0};
-    return {shared, parts, fit: strength < 2 ? 0 : parts.reason + parts.overlap + parts.focus + parts.kind};
+    const parts = {reason: (strength - 2) * 0.5, overlap: 2 * overlap, focus: shared.some(t => focus.includes(t)) ? FOCUS : 0};
+    return {shared, parts, fit: strength < 2 ? 0 : parts.reason + parts.overlap + parts.focus};
   };
 }
 

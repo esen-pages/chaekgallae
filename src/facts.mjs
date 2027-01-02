@@ -2,7 +2,7 @@
 // 화면에서는 문장 옆에 GenRank 링크와 측정 주를 함께 적는다.
 import {points, questionsOf} from './adapter.mjs';
 
-const GOOD = 60;     // 추천 점수가 이만큼은 되어야 '잘 맞는다'고 쓴다. 추천된 책의 가운데 값이 약 57점이다.
+const GOOD = 60;     // 추천 점수가 이만큼은 되어야 '잘 맞는다'고 쓴다. 추천된 책의 가운데 값이 약 58점이다.
 const SELDOM = 0.1;  // 언급률이 이 이하면 '몇 개에만 나왔다'고 쓴다
 const OFTEN = 0.3;   // 언급률이 이 이상이면 AI도 자주 말한 책이다
 const SAME = 10;     // 독립 지수가 이 이하면 AI가 권하는 책과 거의 같다고 쓴다

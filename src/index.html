@@ -187,7 +187,7 @@
       <button id="tab-shelf" type="button" class="drawer-tab" role="tab" aria-controls="taste-body">관심 도서</button>
     </div>
   </div>
-  <main class="taste-page-scroll"><div id="taste-body" class="taste-page-container" role="tabpanel"></div></main>
+  <main id="taste-scroll" class="taste-page-scroll" tabindex="-1"><div id="taste-body" class="taste-page-container" role="tabpanel"></div></main>
 </section>
 
 <section id="loading-view" class="full-state" aria-live="polite" hidden>
@@ -224,7 +224,7 @@
     <div class="taste-page-brand">책갈래 <span>추천 원리</span></div>
     <form method="dialog"><button class="taste-back-btn"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>돌아가기</button></form>
   </header>
-  <div id="method-scroll" class="taste-page-scroll"><div id="method-body" class="taste-page-container guide-body"></div></div>
+  <div id="method-scroll" class="taste-page-scroll" tabindex="-1" autofocus><div id="method-body" class="taste-page-container guide-body"></div></div>
 </dialog>
 <!-- 추천 원리의 점수 계산 예시. scripts/build.mjs가 그 주 자료로 넣는다 -->
 <script type="application/json" id="score-example"><!-- build:score-example --></script>
