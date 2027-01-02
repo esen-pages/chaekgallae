@@ -2,8 +2,8 @@
 // history는 고른 책 목록이다: [{bookId, focus: [좋았다고 직접 고른 주제]}]. 기록은 브라우저 밖으로 나가지 않는다.
 import {joinWords, josa} from './words.mjs';
 
-export const THEME_SHARE = 0.25; // 주제가 더할 수 있는 최대 점수
-export const AI_SHARE = 0.05;    // AI 성향이 더할 수 있는 최대 점수. 작게 두어 AI가 덜 말한 책만 계속 나오지 않게 한다.
+export const THEME_SHARE = 0.4; // 주제가 더할 수 있는 최대 점수
+export const AI_SHARE = 0.1;    // AI 성향이 더할 수 있는 최대 점수. 작게 두어 AI가 덜 말한 책만 계속 나오지 않게 한다.
 const SETTLE = 6;     // 여섯 권이 되기 전에는 취향을 그만큼 약하게 반영한다
 const PICKED = 3;     // 직접 고른 주제는 다른 주제의 세 배로 친다
 const REGULARS = 5;   // 같은 장르에서 AI가 가장 자주 권한 책 몇 권을 단골로 볼지
@@ -40,7 +40,7 @@ export function tasteOf(data, history) {
   return {books: read.map(h => h.book), themes, lean};
 }
 
-/** 취향에 맞는 책에 더하는 점수(0~0.3). 고른 책 한 권이 늘거나 줄어도 0.05점까지만 바뀐다. */
+/** 취향에 맞는 책에 더하는 점수(0~0.5). 고른 책 한 권이 늘거나 줄어도 그 6분의 1(약 0.08점)까지만 바뀐다. */
 export function choiceScore(taste, book, exposure = book.exposure) {
   const fit = book.themes.reduce((s, t) => s + (taste.themes.get(t) ?? 0), 0);
   return THEME_SHARE * Math.min(1, fit) + AI_SHARE * Math.max(0, 4 * taste.lean * leanOf(exposure));

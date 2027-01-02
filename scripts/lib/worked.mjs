@@ -23,6 +23,7 @@ export function workedExample(data, explain) {
     {name: '이유가 뚜렷함', value: shown.reason ?? 0, text: `‘${reason}’ 면이 『${to.title}』에서 두드러지는 만큼 더해요.`},
     {name: '고른 주제', value: shown.focus ?? 0, text: focus.length ? `고른 이유에 담긴 주제(${focus.join(', ')})를 함께 다뤄요.` : '고른 이유에 담긴 주제는 겹치지 않아요.'},
     {name: 'AI가 덜 말한 책', value: shown.ai ?? 0, text: ai},
+    {name: '다른 장르', value: shown.genre ?? 0, text: from.genre === to.genre ? `두 책의 장르(${from.genre})가 같아 더하지 않아요.` : `장르가 달라요: ${from.genre} → ${to.genre}`},
   ];
   // 세 권을 고른 차례. recommend는 점수 순서로 돌려주므로 까닭은 책의 분야와 장르로 적는다.
   const picks = items.map((i, n) => ({title: i.book.title, genre: i.book.genre, points: points(i.score),

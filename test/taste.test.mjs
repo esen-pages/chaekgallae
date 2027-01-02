@@ -7,7 +7,8 @@ const real = JSON.parse(readFileSync(new URL('../src/catalog.json', import.meta.
 const measured = (mentions, responses = 20) => ({status: 'measured', mentions, responses});
 const book = (id, themes, exposure = measured(0), genre = '일반 소설') => ({id, title: id, themes, exposure, genre});
 
-test('고른 책 한 권을 더하거나 빼도 어떤 책의 선택 점수든 0.05점까지만 바뀐다', () => {
+const LIMIT = (THEME_SHARE + AI_SHARE) / 6;
+test('고른 책 한 권을 더하거나 빼도 어떤 책의 선택 점수든 최대 점수의 6분의 1까지만 바뀐다', () => {
   let x = 7; // 늘 같은 순서로 나오는 난수. 실패하면 그대로 다시 볼 수 있다.
   const pick = list => list[(x = x * 48271 % 2147483647) % list.length];
   for (let round = 0; round < 40; round++) {
@@ -19,17 +20,17 @@ test('고른 책 한 권을 더하거나 빼도 어떤 책의 선택 점수든 0
       history.push({bookId: b.id, focus: pick([[], [b.themes[0]], b.themes.slice(0, 2)])});
       const taste = tasteOf(real, history), now = new Map(real.books.map(c => [c.id, choiceScore(taste, c)]));
       for (const [id, score] of now) {
-        assert(Math.abs(score - before.get(id)) <= 0.05 + 1e-9, `${history.length}권째 ${b.title}: ${before.get(id)} → ${score}`);
+        assert(Math.abs(score - before.get(id)) <= LIMIT + 1e-9, `${history.length}권째 ${b.title}: ${before.get(id)} → ${score}`);
         assert(score >= 0 && score <= THEME_SHARE + AI_SHARE + 1e-9);
       }
       before = now;
     }
   }
 });
-test('가장 크게 움직이는 경우에도 한 권의 몫은 0.05점이다', () => {
+test('가장 크게 움직이는 경우에도 한 권의 몫은 최대 점수의 6분의 1이다', () => {
   const rare = measured(0), data = {books: [book('가', ['전쟁'], rare), book('나', ['전쟁'], rare)]};
   const score = choiceScore(tasteOf(data, [{bookId: '가'}]), data.books[1]);
-  assert(Math.abs(score - 0.05) < 1e-9, String(score));
+  assert(Math.abs(score - LIMIT) < 1e-9, String(score));
 });
 test('직접 고른 주제는 세 배로 치고, 자료에서 빠진 책은 세지 않는다', () => {
   const data = {books: [book('가', ['자아', '방황'])]};

@@ -58,9 +58,8 @@ export function readTable(text = readFileSync('data/books.psv', 'utf8')) {
     const split = s => s.split(',').map(t => t.trim()).filter(Boolean);
     const themes = split(themeText), reasons = Object.fromEntries(reasonText.trim().split(/\s+/).map(r => [r.slice(0, -1), Number(r.at(-1))]));
     const fiction = !split(kinds).includes('비소설');
-    return {
-      title, author: displayTitle(author), themes, reasons, fiction, genres: [...split(kinds), ...(fiction ? genresOf(themes, reasons) : [])],
-    };
+    const genres = [...split(kinds), ...(fiction ? genresOf(themes, reasons) : [])];
+    return {title, author: displayTitle(author), themes, reasons, fiction, genres, genre: shelfOf({genres, reasons, fiction})};
   });
 }
 

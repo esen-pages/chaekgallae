@@ -137,7 +137,7 @@ function scoreDetails(from, reasonId, c) {
   const {shown, shared, focus} = explain(from.id, reasonId, c.bookId), reason = data.reasons.find(r => r.id === reasonId).label;
   const taste = (shown.reason ?? 0) + (shown.overlap ?? 0) + (shown.focus ?? 0);
   const row = (text, value, name = '', more = '') => value ? `<div${name && ` class="${name}"`}><dt>${text}</dt><dd>${value > 0 ? '+' : '−'}${Math.abs(value)}점</dd>${more && `<dd class="rec-more">${more}</dd>`}</div>` : ''; // 0점은 숨긴다
-  return `<details><summary>점수 자세히 보기</summary><dl>${row('취향', taste, 'is-main')}${row(`‘${esc(reason)}’ 면이 특히 뚜렷해요.`, shown.reason)}${row(`겹치는 주제: ${esc(shared.join(', '))}`, shown.overlap)}${row(`고른 이유의 주제를 함께 다뤄요: ${esc(focus.join(', '))}`, shown.focus)}${row('AI 언급', shown.ai, 'is-main', aiText(c.exposure))}</dl></details>`;
+  return `<details><summary>점수 자세히 보기</summary><dl>${row('취향', taste, 'is-main')}${row(`‘${esc(reason)}’ 면이 특히 뚜렷해요.`, shown.reason)}${row(`겹치는 주제: ${esc(shared.join(', '))}`, shown.overlap)}${row(`고른 이유의 주제를 함께 다뤄요: ${esc(focus.join(', '))}`, shown.focus)}${row('AI 언급', shown.ai, 'is-main', aiText(c.exposure))}${row('장르가 다른 책', shown.genre, 'is-main')}</dl></details>`;
 }
 const recommendation = (from, reasonId, c) => `<li><div class="rec-head"><a href="../../${esc(c.book.pagePath)}">${esc(c.book.title)}</a><span class="rec-score"><strong>${points(c.score)}점</strong> / 100점</span></div>
 ${c.book.author ? `<p class="rec-author">${esc(c.book.author)}</p>` : ''}<p class="rec-why">${esc(c.why)}</p>${scoreDetails(from, reasonId, c)}</li>`;
