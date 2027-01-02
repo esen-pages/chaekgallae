@@ -15,7 +15,9 @@ const SITE = process.env.SITE_URL ?? 'https://esen-pages.github.io/chaekgallae/'
 const data = JSON.parse(readFileSync('src/catalog.json', 'utf8'));
 const books = new Map(data.books.map(b => [b.id, b]));
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const DESC = '좋아한 점은 이어 가고, 평소 AI 추천에서 놓치기 쉬운 책도 만나 보세요.';
+// 첫 화면의 한 줄 소개를 검색과 공유 설명에도 쓴다.
+const DESC = readFileSync('src/index.html', 'utf8').match(/<p class="llm-sub">([^<]+)<\/p>/)?.[1].trim();
+if (!DESC) throw new Error('src/index.html에서 한 줄 소개(llm-sub)를 찾지 못했습니다.');
 
 // 추천 하나의 점수를 항목별로 푸는 함수와, 추천 원리에 보일 계산 예시
 const explain = explainer(data, readTable());
@@ -73,7 +75,7 @@ ${lines.map((l, i) => `<text x="80" y="${top + i * size * 1.24}" font-size="${si
 
 mkdirSync(OUT + '/og', {recursive: true});
 await card(OUT + '/og/home.png', '좋아한 책에서 뻗어 가는 독서 지도', '최근에 재밌게 읽은 책이 있나요?');
-writeFileSync(OUT + '/index.html', readFileSync(OUT + '/index.html', 'utf8').replace('<link rel="icon"', social('책갈래: 좋아한 책에서 뻗어 가는 독서 지도', DESC, SITE, SITE + 'og/home.png') + '\n<link rel="icon"'));
+writeFileSync(OUT + '/index.html', readFileSync(OUT + '/index.html', 'utf8').replace('<link rel="icon"', social('책갈래: 좋아한 책에서 뻗어 가는 독서 지도', DESC, SITE, SITE + 'og/home.png') + `<meta name="twitter:description" content="${esc(DESC)}">\n<link rel="icon"`));
 
 // 시작 화면의 빈자리에 추천 예시와 측정 주를 넣는다. 예시는 실제 추천에서 고르므로 자료가 바뀌면 함께 바뀐다.
 /** 첫 화면이 부르는 파일에 버전을 붙인다. 파일끼리 서로 부르는 주소는 importmap이 한꺼번에 바꿔 준다. */
@@ -93,6 +95,7 @@ function fillStart(html) {
     `<optgroup label="${esc(name)}">${list.sort((a, b) => Number(Boolean(a.parent)) - Number(Boolean(b.parent)) || a.name.localeCompare(b.name, 'ko')).map(r => `<option value="${r.lat},${r.lng}"${r.id === 'seoul-jongno' ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</optgroup>`).join('');
   const unseen = facts.find(f => f.id === 'unseen');
   const parts = {
+    intro: esc(DESC),
     'start-fact': unseen ? `<p class="start-fact">취향이 잘 맞는 책의 <strong>${unseen.percent}%</strong>는 AI 답변에 한 번도 나오지 않았어요. <a class="start-fact-how" href="./about/#fact-unseen">${unseen.count}, 어떻게 셌나요?</a></p>` : '',
     // 첫 예시만 보이게 둔다. 나머지는 inert라서 누르거나 키보드로 고를 수 없고, app.mjs가 차례로 보여 준다.
     // 누르면 지도가 열리고, 자바스크립트가 없으면 시작 책의 페이지로 간다.

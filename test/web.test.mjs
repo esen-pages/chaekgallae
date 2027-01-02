@@ -90,6 +90,15 @@ test('자바스크립트 없이 읽는 첫 HTML에서 시작 화면이 가장 �
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
 });
 
+test('검색과 공유 설명은 첫 화면의 한 줄 소개를 그대로 쓴다', () => {
+  const html = readFileSync(new URL('../src/index.html', import.meta.url), 'utf8'), build = readFileSync(new URL('../scripts/build.mjs', import.meta.url), 'utf8');
+  const intro = html.match(/<p class="llm-sub">([^<]+)<\/p>/)?.[1];
+  assert(intro, '빌드가 읽을 한 줄 소개가 있어야 한다');
+  assert(html.includes('<meta name="description" content="<!-- build:intro -->">'), '설명을 따로 적지 않는다');
+  assert.equal(html.split(intro).length, 2, '문장은 한 곳에만 적는다');
+  assert(!build.includes(intro));
+});
+
 test('아무 책도 누르지 않으면 고른 책만, 누르면 이어진 책과 후보까지 보인다', () => {
   const start = store.start(book('demian'));
   assert.deepEqual(visibleOf(start, store.ROOT).links, [], '출발 책에는 앞의 책이 없다');
