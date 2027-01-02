@@ -5,7 +5,7 @@ import {el, icon, outLink} from './dom.mjs';
 import {bookFact} from './facts.mjs';
 import {shopLink} from './shops.mjs';
 import {cafeQuestion} from './places.mjs';
-import {ROOT, bookIds, branchesOf, choices, chosenOf, isLiked, usedThemes} from './store.mjs';
+import {ROOT, bookIds, branchesOf, canFold, choices, chosenOf, isLiked, usedThemes} from './store.mjs';
 import {bookColor, branchColor, freeTones, toneColor} from './mapview.mjs';
 import {profileOf} from './taste.mjs';
 
@@ -30,10 +30,10 @@ function reasonSection({data, map, act}, n) {
   const open = branchesOf(map, n.id), seen = usedThemes(map);
   const fresh = getReasons(data, n.bookId).filter(r => !open.some(b => b.reasonId === r.id)).map(r => ({r, count: answer(data, map, n, r.id).items.length})).filter(x => x.count);
   const tones = freeTones(map, fresh.length);
-  const card = (color, name, count, on, onclick) => el('button', {class: 'reason-card' + (on ? ' is-active' : ''), style: on ? `border-color:${color}` : null, 'aria-label': `${name}, ${on ? '펼친 가지, 지도에서 보기' : `후보 ${count}권 펼치기`}`, onclick},
+  const card = (color, name, count, on, onclick) => el('button', {class: 'reason-card' + (on ? ' is-active' : ''), style: on ? `border-color:${color}` : null, 'aria-label': `${name}, ${!on ? `후보 ${count}권 펼치기` : on === 'fold' ? '펼친 가지, 누르면 접기' : '펼친 가지, 지도에서 보기'}`, onclick},
     el('span', {class: 'reason-card-bar', style: `background:${color}`}), el('span', {class: 'reason-card-label'}, name));
   const cards = [
-    ...open.map(b => card(branchColor(map, b), branchName(data, b), b.children.length, true, () => act.showMap())),
+    ...open.map(b => card(branchColor(map, b), branchName(data, b), b.children.length, canFold(map, b) ? 'fold' : 'keep', () => canFold(map, b) ? act.fold(b.id) : act.showMap())),
     ...fresh.map(({r, count}, i) => { const focus = pickFocus(data, n.bookId, r.id, seen); return card(toneColor(tones[i]), joinWords(focus) || r.label, count, false, () => act.expand(n.id, r.id, focus, tones[i])); }),
   ];
   return [el('h3', {class: 'detail-branch-title'}, '어떤 점이 좋았나요?'), cards.length ? el('div', {class: 'reason-card-grid'}, cards) : el('p', {class: 'detail-intro-text'}, '여기서 이어지는 책이 없어요. 다른 책에서 이어 가 보세요.')];

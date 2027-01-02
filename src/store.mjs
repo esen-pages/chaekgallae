@@ -54,6 +54,13 @@ export function addBranch(map, parentId, result, focus = [], tone = null) {
     m.branches[id] = {id, parent: parentId, reasonId: result.reasonId, focus, dir, children, ...tone !== null && {tone}};
   });
 }
+/** 접어도 잃는 책이 없는 가지인지. 고른 책이 있거나 후보에서 또 뻗은 가지가 있으면 접지 않는다. */
+export const canFold = (map, b) => !b.children.some(id => map.nodes[id].chosen || branchesOf(map, id).length);
+/** 펼친 이유를 접는다. 가지와 그 후보를 지도에서 뺀다. */
+export const removeBranch = (map, id) => canFold(map, map.branches[id]) ? edit(map, m => {
+  for (const n of m.branches[id].children) delete m.nodes[n];
+  delete m.branches[id];
+}) : map;
 export const latestBranch = map => Object.values(map.branches).at(-1);
 
 export const choose = (map, id) => edit(map, m => { m.nodes[id].chosen = true; m.nodes[id].order = m.seq++; });

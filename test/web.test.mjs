@@ -117,3 +117,15 @@ test('화면 프로그램 파일에 문법 오류가 없다', () => {
   const dir = new URL('../src/', import.meta.url);
   for (const f of readdirSync(dir).filter(f => f.endsWith('.mjs'))) execFileSync(process.execPath, ['--check', fileURLToPath(new URL(f, dir))]);
 });
+test('펼친 이유는 다시 접을 수 있지만, 고른 책이나 이어진 가지가 있으면 접지 않는다', () => {
+  const from = store.start(book('demian')), map = ask(from, 'demian', 'self'), [b] = Object.values(map.branches), first = b.children[0];
+  const folded = store.removeBranch(map, b.id);
+  assert.deepEqual(folded.nodes, from.nodes);
+  assert.deepEqual(folded.branches, {});
+  assert(map.branches[b.id], '원래 지도는 그대로여야 되돌릴 수 있다');
+  const chosen = store.choose(map, first);
+  assert.equal(store.removeBranch(chosen, b.id), chosen, '고른 책은 사라지지 않는다');
+  const grown = structuredClone(map); // 선택을 취소한 후보에 가지가 남아 있는 지도
+  grown.branches.x = {id: 'x', parent: first, reasonId: 'self', focus: [], dir: 'right', children: []};
+  assert.equal(store.removeBranch(grown, b.id), grown);
+});

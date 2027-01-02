@@ -243,7 +243,7 @@ async function openMap() {
   syncPlace(); // 지도 위 창의 값도 맞춘다
   if (!view) {
     try {
-      view = await createMap($('map'), {onPick: id => select(id), onClear: () => { if (!$('place-popover').hidden) togglePopover(false); else if (selected) closePanel(); }, onTilesFail: failed => { $('map-fallback').hidden = !failed; }});
+      view = await createMap($('map'), {onPick: pick, onClear: () => { if (!$('place-popover').hidden) togglePopover(false); else if (selected) closePanel(); }, onTilesFail: failed => { $('map-fallback').hidden = !failed; }});
     } catch { $('map-fallback').hidden = false; $('map-fallback').textContent = '지도를 불러오지 못했어요. 책은 패널의 목록에서 계속 고를 수 있어요.'; }
   }
   view?.setPlace(place);
@@ -254,7 +254,7 @@ async function openMap() {
 
 /* --- 그리기 --- */
 const act = {
-  select, expand, choose, unchoose, close: () => selected ? closePanel() : narrow.matches ? setSheet(false) : setPanel(false), taste: () => openTaste('profile'), showMap: () => { if (narrow.matches) setSheet(false); else view?.fit(); },
+  select, expand, fold, choose, unchoose, close: () => selected ? closePanel() : narrow.matches ? setSheet(false) : setPanel(false), taste: () => openTaste('profile'), showMap: () => { if (narrow.matches) setSheet(false); else view?.fit(); },
   like(n) { liked = store.toggleLike(liked, n); persist(); render(); $('like-btn')?.focus(); toast(store.isLiked(liked, n.bookId) ? '관심 도서에 담았어요.' : '관심 도서에서 뺐어요.'); },
   unlike(b) { liked = store.toggleLike(liked, b); persist(); renderTaste(); },
   how() { $('how-body').replaceChildren(...tasteBody(context())); $('how').showModal(); $('how-body').scrollTop = 0; },
@@ -298,6 +298,14 @@ function select(id, open = true) {
   view?.reveal(books);
   if (open) $('panel-title').focus({preventScroll: true});
 }
+/** 지도에서 책을 누를 때. 열어 둔 후보를 다시 누르면 선택을 풀고 출발한 책으로 돌아간다. 다른 후보는 지도에 그대로 둔다. */
+function pick(id) {
+  const n = map.nodes[id];
+  if (id !== selected || n.chosen || !(narrow.matches ? sheetOpen : panelOpen)) { select(id); return; }
+  sheetOpen = false;
+  select(n.parent, false);
+  view?.pin(id)?.focus({preventScroll: true});
+}
 function closePanel() {
   const id = selected, inside = $('panel').contains(document.activeElement);
   selected = null; sheetOpen = false;
@@ -313,6 +321,13 @@ function expand(id, reasonId, focus, tone, draw = true) {
   view?.reveal(render());
   toast(`후보 ${result.items.length}권을 지도에 놓았어요.`);
   (narrow.matches ? view?.pin(store.latestBranch(map).children[0]) ?? $('sheet-bar') : $('panel-title')).focus({preventScroll: true});
+}
+/** 펼친 이유 카드를 다시 누르면 그 후보들을 지도에서 뺀다. 되돌리기로 다시 펼칠 수 있다. */
+function fold(branchId) {
+  change(store.removeBranch(map, branchId));
+  render();
+  $('panel-title').focus({preventScroll: true});
+  toast('후보를 접었어요.');
 }
 function choose(id) {
   change(store.choose(map, id), id);
