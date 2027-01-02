@@ -2403,6 +2403,44 @@ summary:focus-visible,
   background: var(--bg);
 }
 
+.cta-row {
+  display: flex;
+  gap: 8px;
+}
+
+.cta-row > button {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+
+.secondary-cta {
+  min-height: 46px;
+  border: 1px solid var(--green);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--green);
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  font-weight: 600;
+  transition: background 150ms var(--ease);
+}
+
+.secondary-cta:hover,
+.secondary-cta[aria-expanded="true"] {
+  background: var(--green-soft);
+}
+
+.get-links {
+  margin-top: 4px;
+}
+
+.get-links + .panel-card,
+.get-links + .detail-branch-title {
+  margin-top: 24px;
+}
+
 .primary-cta + .panel-card,
 .reason-card-grid + .panel-card {
   margin-top: 24px;
@@ -2534,6 +2572,42 @@ summary:focus-visible,
 
 .method-page .how-part .ai-mention-source {
   font-size: 13px;
+}
+
+.how-part h4 {
+  margin: 24px 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.how-facts li {
+  padding: 16px 0 6px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.method-page .how-facts strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.method-page .how-facts .ai-mention-source {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.get-links .deep-link-btn {
+  min-width: 44px;
+}
+
+.how-scores .is-total {
+  border-bottom: 0;
+}
+
+.how-scores .is-total .how-max {
+  font-size: 18px;
 }
 
 /* 넓은 화면에서는 점수 항목을 이름, 설명, 점수 순서로 한 줄에 놓는다 */

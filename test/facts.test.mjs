@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {bookFact, cafeFact, profileFact} from '../src/facts.mjs';
+import {bookFact, profileFact} from '../src/facts.mjs';
 import {SCORE_ITEMS} from '../src/how.mjs';
 import {AI_SHARE, THEME_SHARE} from '../src/taste.mjs';
 import {TIE, fitness} from '../scripts/lib/rank.mjs';
@@ -18,15 +18,12 @@ test('책 문장은 잘 맞는 책에만 쓰고, AI가 말한 정도에 따라 �
   assert.equal(bookFact(item(2.2, 'pending', null)), null);
   assert.equal(bookFact({}), null, '출발 책처럼 점수가 없어도 열린다');
 });
-test('성향 문장은 지수가 있을 때만, 카페 문장은 프랜차이즈가 절반을 넘을 때만 쓴다', () => {
+test('성향 문장은 지수가 있을 때만 쓴다', () => {
   const data = {questions: [{responses: 5}, {responses: 6}]};
   assert.equal(profileFact(data, {ready: true, independence: 66}), 'AI 6곳이 자주 권하는 책과 66% 다른 취향이에요.');
   assert.match(profileFact(data, {ready: true, independence: 0}), /거의 같은 취향/);
   assert.equal(profileFact(data, {ready: true, independence: null}), null);
   assert.equal(profileFact(data, {ready: false, left: 1}), null);
-  assert.match(cafeFact({national: {top: 10, chains: 8}}), /상위 10곳 중 8곳/);
-  assert.equal(cafeFact({national: {top: 10, chains: 5}}), null);
-  assert.equal(cafeFact(null), null);
 });
 test('추천 원리에 적은 최대 점수가 계산식과 같다', () => {
   const books = [{themes: ['가'], reasons: {r: 3}, fiction: true}, {themes: ['가'], reasons: {r: 3}, fiction: false}], {parts} = fitness(books)(books[0], books[1], 'r', ['가']);

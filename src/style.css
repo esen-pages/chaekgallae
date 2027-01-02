@@ -520,3 +520,18 @@ a:hover {
     margin: -10px 0;
   }
 }
+
+/* 책 구하기: 도서관과 서점 검색 */
+.book-page .book-get {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  margin-top: 8px;
+}
+
+.book-page .book-get a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}

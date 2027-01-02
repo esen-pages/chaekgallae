@@ -4,6 +4,9 @@ import {joinWords} from '../src/words.mjs';
 import {readTable} from './lib/books.mjs';
 import {pickExamples} from './lib/examples.mjs';
 import {explainer} from './lib/explain.mjs';
+import {workedExample} from './lib/worked.mjs';
+import {weekFacts} from '../src/facts.mjs';
+import {bookLinks} from '../src/shops.mjs';
 import {createHash} from 'node:crypto';
 import {cpSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import sharp from 'sharp';
@@ -13,6 +16,10 @@ const data = JSON.parse(readFileSync('src/catalog.json', 'utf8'));
 const books = new Map(data.books.map(b => [b.id, b]));
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const DESC = '좋아한 점은 이어 가고, 평소 AI 추천에서 놓치기 쉬운 책도 만나 보세요.';
+
+// 추천 하나의 점수를 항목별로 푸는 함수와, 추천 원리에 보일 계산 예시
+const explain = explainer(data, readTable());
+const example = workedExample(data, explain);
 
 // 만드는 동안 사이트가 비지 않게 옆에 따로 만들고, 다 되면 dist와 한 번에 바꾼다.
 const OUT = 'dist.new';
@@ -87,6 +94,7 @@ function fillStart(html) {
     // 누르면 지도가 열리고, 자바스크립트가 없으면 시작 책의 페이지로 간다.
     'start-examples': examples.map(({from, to, reason}, i) => `<div class="ticker-slide${i ? '" inert' : ' is-current"'}><a class="ticker-pair" href="./${esc(from.pagePath)}" data-book="${esc(from.id)}" data-reason="${esc(reason.id)}">${side(from, 'AI가 자주 말한 책', 'left')}<span class="ticker-bridge"><span class="ticker-reason">${esc(reason.label)}</span>${arrow}</span>${side(to, 'AI가 덜 말한 책', 'right')}</a></div>`).join('\n        '),
     regions,
+    'score-example': JSON.stringify(example).replaceAll('<', '\\u003c'), // 글에 태그가 섞여도 script가 끝나지 않게 한다
     'start-week': data.weekStart ? `, ${esc(data.weekStart)} 주` : '',
   };
   for (const [name, text] of Object.entries(parts)) {
@@ -107,7 +115,6 @@ writeFileSync(OUT + '/books/index.html', page({
 }));
 
 // 책 페이지의 AI 언급 수와 추천 점수 풀이. 수치 옆에는 늘 측정 주를 적는다.
-const explain = explainer(data, readTable());
 const week = data.weekStart ? `${esc(data.weekStart)} 주` : 'GenRank 자료 연결 전';
 const HOLD = '제목이 겹치거나 답변이 적어 판단 보류예요.';
 function mentionLine(e) {
@@ -146,6 +153,7 @@ for (const b of data.books) {
 ${mentionLine(b.exposure)}
 ${askedList(b)}
 <a class="start btn-primary" href="../../?book=${encodeURIComponent(b.id)}">이 책에서 지도 시작하기</a>
+<p class="book-get"><span>이 책 구하기</span>${bookLinks(b).map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.name)}</a>`).join('')}</p>
 <p class="book-ask">이 책의 어떤 점이 좋았나요? 좋아한 점에 따라 다음 책이 달라져요.</p>
 <p class="book-how">취향이 맞는 책을 먼저 찾고, 비슷하면 AI가 덜 말한 책을 앞에 둬요.</p>
 ${groups.map(g => `<section><h2>${esc(joinWords(pickFocus(data, b.id, g.reasonId)) || data.reasons.find(r => r.id === g.reasonId).label)}</h2><ul>${recommend(data, {bookId: b.id, reasonId: g.reasonId}).items.map(c => recommendation(b, g.reasonId, c)).join('\n')}</ul></section>`).join('\n')}
@@ -156,11 +164,16 @@ ${groups.map(g => `<section><h2>${esc(joinWords(pickFocus(data, b.id, g.reasonId
 for (let i = 0; i < data.books.length; i += 8)
   await Promise.all(data.books.slice(i, i + 8).map(b => card(`${OUT}/og/${b.id}.png`, b.title, b.author || '이 책에서 이어지는 다음 책')));
 
+// 추천 원리 창과 같은 사실과 계산 예시. 자바스크립트 없이도 읽을 수 있게 안내 페이지에도 적는다.
+const facts = weekFacts(data, JSON.parse(readFileSync('src/cafes.json', 'utf8')));
+const factList = facts.length ? `<h2>이번 주 자료에서 찾은 사실</h2><ul>${facts.map(f => `<li><strong>${esc(f.text)}</strong> ${esc(f.how)} <a href="${esc(f.url)}">출처 GenRank.com</a>, ${esc(f.week)} 주</li>`).join('\n')}</ul>\n` : '';
+const exampleList = example ? `<h2>점수를 매기는 과정</h2><p>『${esc(example.from)}』의 ‘${esc(example.reason)}’ 면이 좋았다고 골랐을 때, 『${esc(example.to)}』의 추천 점수는 ${example.total}점이에요. 아래 점수를 모두 더한 값이에요.</p>
+<ul>${example.rows.map(r => `<li><strong>${esc(r.name)} ${r.value < 0 ? '−' + -r.value : r.value}점</strong> ${esc(r.text)}</li>`).join('')}</ul>\n` : '';
 mkdirSync(OUT + '/about', {recursive: true});
 writeFileSync(OUT + '/about/index.html', page({
   title: '추천 방법과 출처 | 책갈래', desc: '책갈래가 책을 고르는 방법, 데이터 출처와 한계를 설명합니다.', path: 'about/', up: '../', image: 'og/home.png',
   body: `<h1>추천 방법과 출처</h1>
-<h2>책을 고르는 방법</h2><ul>
+${factList}<h2>책을 고르는 방법</h2><ul>
 <li>소설 ${data.books.filter(b => b.kind === 'fiction').length}권과 인문·과학·경제·에세이 같은 비소설 ${data.books.filter(b => b.kind !== 'fiction').length}권의 주제어와 두드러진 점을 AI(Claude)로 정리해 두었어요. 고른 이유가 두드러지고 주제가 많이 겹치는 책부터 찾아요.</li>
 <li>지도에서 지금까지 고른 책과 좋았던 점도 다음 추천에 조금 더해요. 방금 고른 이유가 언제나 더 중요해요.</li>
 <li>비슷한 책만 이어지지 않게, 세 권의 장르를 되도록 모두 다르게 골라요. 잘 맞는 책이 있으면 소설과 비소설도 넘나들어요.</li>
@@ -170,7 +183,7 @@ ${data.maxUnconfirmed ? '<li>너무 낯선 책만 나오지 않도록, 한 번�
 <li>책의 주제를 분위기로 바꿔, 범위에 걸친 지역의 카페 한 곳과 노래 한 곡을 골라요. 이름과 언급 수는 GenRank.com 자료예요. 곡은 AI 답변에 그 아티스트와 함께 적힌 노래 중에서 골랐어요. 책의 점수와 순서에는 영향을 주지 않아요.</li>
 <li>지도의 책은 카페가 있는 지역 쪽에 놓일 뿐, 카페의 정확한 위치가 아니에요. 위치와 영업 여부는 지도 링크에서 확인해 주세요. 책을 잇는 선도 실제로 걷는 길이 아니에요.</li></ul>
 <h2>추천 점수의 뜻</h2><p>고른 이유와 주제가 얼마나 맞는지에, AI가 덜 언급한 책의 가산점과 지금까지의 선택을 더해 100점으로 바꾼 값이에요. 책의 완성도나 인기를 매긴 점수가 아니고, 같은 책도 어디에서 이어졌는지에 따라 달라져요.</p>
-<h2>AI 언급 수의 뜻</h2>
+${exampleList}<h2>AI 언급 수의 뜻</h2>
 <p>GenRank.com이 매주 여러 AI에게 같은 질문을 하고 모은 답변에서 셌어요. 책과 갈래가 맞는 질문만 세고(예: 한국 단편, 로맨스, SF, 베스트셀러), 한 답변에 여러 번 나와도 한 번으로 셉니다.</p>
 <p>‘답변에 없음’은 이번에 모은 답변에 없었다는 뜻이에요. AI가 절대 추천하지 않는 책이라는 뜻은 아닙니다. 갈래가 다른 질문의 답변에 나온 책은 그 사실을 함께 적어요. 제목이 겹치거나 답변이 적으면 ‘판단 보류’로 표시해요.</p>
 <h2>한계</h2><p>미리 정리한 책 안에서만 추천하므로 최근 책이나 덜 알려진 책은 없을 수 있어요. 추천 이유는 겹치는 주제어로 자동으로 만든 문장이고, 책 소개는 AI(Claude)가 쓴 초안이라 틀린 곳이 있을 수 있어요.</p>
@@ -178,7 +191,7 @@ ${data.maxUnconfirmed ? '<li>너무 낯선 책만 나오지 않도록, 한 번�
 <li><a href="${esc(data.genrankUrl)}">GenRank.com</a>${data.weekStart ? `, ${esc(data.weekStart)} 주` : ' (연결 전)'}</li>
 <li><a href="https://ko.wikipedia.org/">한국어 위키백과</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>. 책 분류와 문서 주소를 참고했고, 각 책의 문서는 책 페이지에 연결했어요.</li>
 <li>지도 배경은 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자, 지도 도구는 <a href="https://leafletjs.com/">Leaflet</a>이에요.</li></ul>
-<h2>개인정보</h2><p>지도와 읽은 책, 위치, 관심 도서는 이 기기의 브라우저에만 저장돼요. 책갈래 서버로 보내지 않습니다.</p><p>현재 위치는 ‘현재 위치’를 고를 때만 물어봐요. 지도 배경을 받을 때 보고 있는 구역이 OpenStreetMap에 전달되고, 지도나 음악 링크를 누르면 검색어가 그 서비스에 전달돼요. 첫 화면과 지도의 글꼴은 jsDelivr와 Google Fonts에서 받아요.</p>`,
+<h2>개인정보</h2><p>지도와 읽은 책, 위치, 관심 도서는 이 기기의 브라우저에만 저장돼요. 책갈래 서버로 보내지 않습니다.</p><p>현재 위치는 ‘현재 위치’를 고를 때만 물어봐요. 지도 배경을 받을 때 보고 있는 구역이 OpenStreetMap에 전달되고, 지도, 음악, 도서관, 서점 링크를 누르면 검색어가 그 서비스에 전달돼요. 첫 화면과 지도의 글꼴은 jsDelivr와 Google Fonts에서 받아요.</p>`,
 }));
 writeFileSync(OUT + '/404.html', page({title: '페이지를 찾을 수 없어요 | 책갈래', desc: DESC, path: '', up: new URL(SITE).pathname, image: 'og/home.png', body: `<h1>페이지를 찾을 수 없어요</h1><p>주소가 바뀌었거나 이번 주 자료에서 빠진 책이에요.</p><a class="start btn-primary" href="${new URL(SITE).pathname}">처음으로</a>`}));
 const urls = ['', 'about/', 'books/', ...data.books.map(b => b.pagePath)];

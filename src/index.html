@@ -14,6 +14,7 @@
 <link rel="modulepreload" href="./places.mjs">
 <link rel="modulepreload" href="./spots.mjs">
 <link rel="modulepreload" href="./facts.mjs">
+<link rel="modulepreload" href="./shops.mjs">
 <link rel="modulepreload" href="./words.mjs">
 <link rel="modulepreload" href="./dom.mjs">
 <link rel="modulepreload" href="./mapview.mjs">
@@ -41,7 +42,7 @@
 
   <main class="start-center">
     <h1 class="llm-heading">최근에 재밌게 읽은 책이 있나요?</h1>
-    <p class="llm-sub">좋아한 점은 이어 가고, 평소 AI 추천에서 놓치기 쉬운 책도 만나 보세요.</p>
+    <p class="llm-sub">재밌게 읽은 책을 덮고 다음 책을 고르는 주말, 좋아한 점을 따라 AI가 덜 말한 책과 읽기 좋은 카페까지 이어 드려요.</p>
 
     <div class="prompt-wrap">
       <div class="search-bar-clean">
@@ -225,6 +226,8 @@
   </header>
   <div id="method-scroll" class="taste-page-scroll"><div id="method-body" class="taste-page-container guide-body"></div></div>
 </dialog>
+<!-- 추천 원리의 점수 계산 예시. scripts/build.mjs가 그 주 자료로 넣는다 -->
+<script type="application/json" id="score-example"><!-- build:score-example --></script>
 <!-- 취향 계산 방법. 내용은 how.mjs가 만든다 -->
 <dialog id="how" class="side-drawer" aria-labelledby="how-title">
   <div class="drawer-header"><h2 id="how-title" class="drawer-title">취향 계산 방법</h2><form method="dialog"><button class="icon-circle-btn" aria-label="닫기"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></form></div>
