@@ -96,7 +96,7 @@ function fillStart(html) {
   const unseen = facts.find(f => f.id === 'unseen');
   const parts = {
     intro: esc(DESC),
-    'start-fact': unseen ? `<p class="start-fact">취향이 잘 맞는 책의 <strong>${unseen.percent}%</strong>는 AI 답변에 한 번도 나오지 않았어요. <a class="start-fact-how" href="./about/#fact-unseen">${unseen.count}, 어떻게 셌나요?</a></p>` : '',
+    'start-fact': unseen ? `<p class="start-fact">${esc(unseen.short).replace(`${unseen.percent}%`, '<strong>$&</strong>')} <a class="start-fact-how" href="./about/#fact-unseen">${unseen.count}, 어떻게 셌나요?</a></p>` : '',
     // 첫 예시만 보이게 둔다. 나머지는 inert라서 누르거나 키보드로 고를 수 없고, app.mjs가 차례로 보여 준다.
     // 누르면 지도가 열리고, 자바스크립트가 없으면 시작 책의 페이지로 간다.
     'start-examples': examples.map(({from, to, reason}, i) => `<div class="ticker-slide${i ? '" inert' : ' is-current"'}><a class="ticker-pair" href="./${esc(from.pagePath)}" data-book="${esc(from.id)}" data-reason="${esc(reason.id)}">${side(from, 'AI가 자주 말한 책', 'left')}<span class="ticker-bridge"><span class="ticker-reason">${esc(reason.label)}</span>${arrow}</span>${side(to, 'AI가 덜 말한 책', 'right')}</a></div>`).join('\n        '),

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {bookFact, profileFact} from '../src/facts.mjs';
+import {bookFact, profileFact, weekFacts} from '../src/facts.mjs';
 import {SCORE_ITEMS} from '../src/how.mjs';
 import {AI_SHARE, THEME_SHARE} from '../src/taste.mjs';
 import {TIE, fitness} from '../scripts/lib/rank.mjs';
@@ -42,4 +42,12 @@ test('실제 추천의 문장에 적힌 숫자가 자료와 같다', () => {
     assert.equal(mentions ?? 0, i.exposure.mentions, text);
   }
   assert(written > 0);
+});
+test('첫 화면의 찾은 사실은 관련 질문의 답변만 셌다고 밝히고, 비율은 자료에서 계산한다', () => {
+  const data = JSON.parse(readFileSync(new URL('../src/catalog.json', import.meta.url)));
+  const unseen = weekFacts(data, null).find(f => f.id === 'unseen');
+  if (!unseen) return; // 30%가 안 되는 주에는 첫 화면에 쓰지 않는다
+  const [absent, all] = unseen.count.match(/\d+/g).map(Number);
+  assert.match(unseen.short, /관련 질문/);
+  assert.equal(unseen.short, `취향이 잘 맞는 책의 ${Math.round(absent / all * 100)}%는 관련 질문의 AI 답변에 없었어요.`);
 });
