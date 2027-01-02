@@ -286,7 +286,7 @@ AI 성향 몫 = 0.05 × max(0, 4 × 내 성향 × 후보 성향)
 - 소설 97권이 "일반 소설"로 묶여 있어 그 안의 차이는 장르로 구분하지 못한다.
 - 언급률은 GenRank가 물은 질문 안에서만 확인한 값이다. 책의 인기나 만족도로 설명하지 않고, "AI가 추천하지 않는 책"이라고 쓰지 않는다.
 
-코드: 점수 `scripts/lib/rank.mjs`, 언급률 `scripts/lib/exposure.mjs`, 장르와 제목 `scripts/lib/books.mjs`, 선택 반영과 세 권 고르기 `src/adapter.mjs`.
+코드: 점수 `scripts/lib/rank.mjs`, 언급률 `scripts/lib/exposure.mjs`, 장르와 제목 `scripts/lib/books.mjs`, 세 권 고르기 `src/adapter.mjs`, 선택 점수와 독서 성향 `src/taste.mjs`, 카페와 노래 `src/places.mjs`.
 
 ## 독서 성향과 AI 독립 지수
 

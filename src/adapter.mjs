@@ -1,3 +1,5 @@
+import {choiceScore, tasteOf} from './taste.mjs';
+
 /** 화면 연동 v1. 같은 폴더의 JSON을 사용하므로 하위 경로에서도 동작한다. */
 export async function loadCatalog(url = new URL('./catalog.json', import.meta.url)) {
   const res = await fetch(url);
@@ -46,8 +48,6 @@ export function pickFocus(data, bookId, reasonId, used = new Set()) {
 /** 추천 점수를 100점으로 바꾼다. 알고리즘 점수 3점 이상이면 100점이다. */
 export const points = score => Math.round(Math.min(1, score / 3) * 100);
 
-export const LIKED = 0.3; // 지금까지 좋아한 주제가 더할 수 있는 최대 점수. 방금 고른 이유보다 앞서지 않게 작게 둔다.
-
 /** 최근 두 권과 작가가 겹치지 않게 하나씩 고른다. */
 export function spread(list, author, keep = list.length) {
   const left = [...list], out = [];
@@ -58,25 +58,17 @@ export function spread(list, author, keep = list.length) {
   return out;
 }
 
-/** 고른 책의 주제는 1, 좋았다고 직접 고른 주제는 2씩 쌓는다. 지금 책은 이미 점수에 들어 있어 뺀다. */
-function likedThemes(data, history, bookId) {
-  const liked = new Map(), add = (t, n) => liked.set(t, (liked.get(t) ?? 0) + n);
-  for (const h of history) {
-    if (h.bookId !== bookId) for (const t of data.books.find(b => b.id === h.bookId)?.themes ?? []) add(t, 1);
-    for (const t of h.focus ?? []) add(t, 2);
-  }
-  return liked;
-}
-
-/** 후보마다 좋아한 주제와 겹치는 만큼 점수를 더해 다시 줄 세운다. 기록이 없거나 점수가 없는 자료면 그대로 둔다. */
+/** 후보마다 지금까지의 취향과 맞는 만큼 점수를 더해 다시 줄 세운다. 기록이 없거나 점수가 없는 자료면 그대로 둔다. */
 function personalize(data, candidates, history, bookId) {
-  const liked = likedThemes(data, history, bookId);
-  if (!liked.size || candidates.some(c => c.score === undefined)) return candidates;
-  const books = new Map(data.books.map(b => [b.id, b])), top = Math.max(3, ...liked.values()), here = books.get(bookId).themes;
+  if (!history.length || candidates.some(c => c.score === undefined)) return candidates;
+  const taste = tasteOf(data, history);
+  if (!taste.themes.size) return candidates; // 주제가 없는 자료
+  const books = new Map(data.books.map(b => [b.id, b])), here = books.get(bookId).themes;
+  // 지금 책의 주제는 추천 이유에 이미 적혀 있다. 앞서 고른 책에서만 나온 주제를 덧붙인다.
+  const before = t => taste.themes.has(t) && !here.includes(t);
   const scored = candidates.map(c => {
-    const hits = books.get(c.bookId).themes.filter(t => liked.has(t)).sort((a, b) => liked.get(b) - liked.get(a));
-    const boost = LIKED * Math.min(1, hits.reduce((s, t) => s + liked.get(t) / top, 0) / 2), again = hits.find(t => !here.includes(t));
-    return {...c, score: c.score + boost, why: again ? `${c.why} ‘${again}’도 앞서 좋아한 주제예요.` : c.why};
+    const book = books.get(c.bookId), again = book.themes.filter(before).sort((a, b) => taste.themes.get(b) - taste.themes.get(a))[0];
+    return {...c, score: c.score + choiceScore(taste, book, c.exposure), why: again ? `${c.why} ‘${again}’도 앞서 좋아한 주제예요.` : c.why};
   }).sort((a, b) => b.score - a.score);
   return spread(scored, c => books.get(c.bookId).author);
 }
