@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {artistsOf, cafesOf, isChain, moodsIn, textByCafe} from '../scripts/lib/places.mjs';
+import {mapLinks, pickArtist, pickCafe, regionsIn} from '../src/places.mjs';
 
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 const moods = read('../data/moods.json');
@@ -50,4 +51,56 @@ test('저장한 카페와 음악 자료가 화면에 쓸 조건을 지킨다', (
   assert.ok(new Set(music.questions.map(q => q.genre)).size >= 12, '장르가 다양해야 한다');
   // 어느 분위기를 골라도 추천할 아티스트가 있어야 한다.
   for (const m of moods) assert.ok(m.music.some(q => music.questions.find(x => x.slug === q)?.artists.length), m.label);
+});
+
+// 카페와 노래 고르기
+const load = file => JSON.parse(readFileSync(new URL('../' + file, import.meta.url)));
+const MOODS = [{id: 'quiet', label: '조용한', themes: ['고독', '위로'], music: ['q1', 'q2']}, {id: 'view', label: '전망이 트인', themes: ['바다'], music: ['q3']}];
+const cafe = (slug, n, ...moods) => ({slug, name: slug, n, moods});
+const CAFES = {weekStart: '2026-12-27', regions: [{id: 'a', name: '성동구', parent: '서울특별시', of: 6, cafes: [cafe('많이', 5), cafe('조용1', 2, 'quiet'), cafe('조용2', 3, 'quiet'), cafe('둘다', 1, 'quiet', 'view')]}]};
+const AREA = {nearest: false, regions: [{id: 'a'}]};
+
+test('모든 주제가 분위기로 이어지고, 분위기와 지역 표에 잘못된 값이 없다', () => {
+  const moods = load('data/moods.json'), linked = new Set(moods.flatMap(m => m.themes)), regions = load('data/regions.json');
+  for (const b of load('src/catalog.json').books) for (const t of b.themes) assert(linked.has(t), `data/moods.json에 없는 주제: ${t}`);
+  assert.equal(new Set(regions.map(r => r.id)).size, regions.length);
+  for (const r of regions) assert(r.lat > 33 && r.lat < 38.7 && r.lng > 125.8 && r.lng < 129.7 && r.km >= 1.5 && r.km <= 25, r.name);
+  // GenRank에 새 지역이 생겨도 자동 갱신이 멈추지 않도록 열에 하나까지는 봐준다.
+  const known = new Set(regions.map(r => r.id)), cafes = load('src/cafes.json').regions;
+  assert(cafes.filter(r => known.has(r.id)).length >= cafes.length * 0.9);
+});
+test('범위에 걸친 지역을 찾고, 없으면 가장 가까운 지역을 알려 준다', () => {
+  const regions = load('data/regions.json'), names = (lat, lng, km) => regionsIn(regions, {lat, lng}, km);
+  const near = names(37.5446, 127.0559, 0.5); // 성수역
+  assert.equal(near.nearest, false);
+  assert.equal(near.regions[0].name, '성동구');
+  assert(names(37.5446, 127.0559, 5).regions.length > near.regions.length, '범위를 넓히면 지역이 늘어난다');
+  const island = names(37.4845, 130.9057, 3); // 울릉도
+  assert.deepEqual([island.nearest, island.regions.length], [true, 1]);
+});
+test('분위기가 맞는 카페를 먼저, 같으면 답변에 많이 나온 카페를 고르고 겹치지 않는다', () => {
+  const pick = (themes, ...used) => pickCafe({moods: MOODS, cafes: CAFES}, {id: 'b', themes}, AREA, new Set(used));
+  assert.equal(pick(['고독', '위로']).name, '조용2');
+  assert.equal(pick(['고독', '바다']).name, '둘다');
+  assert.equal(pick(['고독'], '조용2').name, '조용1');
+  assert.equal(pick(['고독']).why, '고독 이야기에 어울리는 조용한 카페예요.');
+  assert.deepEqual([pick(['없음']).name, pick(['없음']).why], ['많이', '이 지역을 물었을 때 AI 답변에 나온 카페예요.']);
+  assert.equal(pick(['고독'], '많이', '조용1', '조용2', '둘다').name, '조용2', '남은 곳이 없을 때만 다시 쓴다');
+  assert.equal(pickCafe({moods: MOODS, cafes: CAFES}, {id: 'b', themes: []}, {regions: [{id: '없는 지역'}]}), null);
+});
+test('지도 검색에는 지역을 함께 넣고, 여러 도시에 있는 이름에는 도시도 넣는다', () => {
+  const q = r => decodeURIComponent(mapLinks(r, '어니언 성수').naver.split('/').at(-1));
+  assert.equal(q({name: '성동구', parent: '서울특별시'}), '성동구 어니언 성수');
+  assert.equal(q({name: '서구', parent: '대전광역시'}), '대전광역시 서구 어니언 성수');
+});
+test('지도에 이미 나온 장르와 아티스트를 피해 고른다', () => {
+  const q = (slug, genre, ...names) => ({slug, genre, text: slug, of: 6, artists: names.map(name => ({slug: name, name, n: 3}))});
+  const music = {weekStart: '2026-12-27', questions: [q('q1', '재즈', '가', '나'), q('q2', '인디', '다'), q('q3', '팝', '라')]};
+  const pick = (used, genres, themes = ['고독']) => pickArtist({moods: MOODS, music}, {id: 'b', themes}, new Set(used), new Set(genres));
+  assert.equal(pick([], ['재즈']).name, '다');
+  assert.equal(pick([], ['인디']).name, '가');
+  assert.equal(pick(['가'], ['인디']).name, '나');
+  assert.equal(pick(['다'], ['재즈', '인디']).name, '가');
+  assert(pick(['가', '나', '다'], []), '다 썼으면 다시 쓴다');
+  assert.equal(pick([], [], ['없음']), null);
 });

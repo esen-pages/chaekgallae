@@ -16,6 +16,10 @@ const DESC = '좋아한 점은 이어 가고, 평소 AI 추천에서 놓치기 �
 rmSync('dist', {recursive: true, force: true});
 cpSync('src', 'dist', {recursive: true});
 writeFileSync('dist/.nojekyll', '');
+// 카페와 노래를 고를 때 브라우저가 읽는 표. 낱말 목록(words)은 자료를 모을 때만 쓰므로 뺀다.
+const table = name => JSON.parse(readFileSync(`data/${name}.json`, 'utf8'));
+writeFileSync('dist/moods.json', JSON.stringify(table('moods').map(({words, ...mood}) => mood)));
+writeFileSync('dist/regions.json', JSON.stringify(table('regions')));
 
 const social = (title, desc, url, image) => `<link rel="canonical" href="${esc(url)}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="책갈래"><meta property="og:locale" content="ko_KR">
