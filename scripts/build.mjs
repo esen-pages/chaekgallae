@@ -101,7 +101,7 @@ writeFileSync(OUT + '/index.html', addVersion(fillStart(readFileSync(OUT + '/ind
 // 시작 화면의 "전체 책 보기"가 여는 목록. 제목을 가나다순으로 놓는다.
 mkdirSync(OUT + '/books', {recursive: true});
 writeFileSync(OUT + '/books/index.html', page({
-  title: '전체 책 보기 | 책갈래', desc: `책갈래에서 시작할 수 있는 책 ${data.books.length}권입니다.`, path: 'books/', up: '../', image: 'og/home.png',
+  title: '전체 책 보기 | 책갈래', desc: `책갈래에서 시작할 수 있는 책 ${data.books.length}권입니다.`, path: 'books/', up: '../', image: 'og/home.png', kind: 'books-page',
   body: `<h1>전체 책 보기</h1><p>책갈래에서 시작할 수 있는 책 ${data.books.length}권이에요.</p>
 <ul>${[...data.books].sort((a, b) => a.title.localeCompare(b.title, 'ko')).map(b => `<li><a href="../${esc(b.pagePath)}">${esc(b.title)}</a>${b.author ? ` ${esc(b.author)}` : ''}</li>`).join('')}</ul>`,
 }));

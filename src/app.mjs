@@ -19,19 +19,22 @@ let tables = {moods: null, regions: null, cafes: null, music: null}, tablesReady
 let undo = [], selected = null, view = null, screen = 'start', back = 'start', tab = 'profile';
 let startBook = null, option = -1, sheetOpen = false, panelOpen = true, saveWarned = false;
 
-let toastTimer;
-function toast(text) {
+let toastTimer, toastStays = false;
+/** 잠깐 보이는 알림. 화면을 바꾸면 닫히고, stays면 화면이 바뀌어도 남는다. */
+function toast(text, stays = false) {
   $('toast').textContent = text;
   $('toast').classList.add('is-visible');
+  toastStays = stays;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $('toast').classList.remove('is-visible'), 2800);
+  toastTimer = setTimeout(hideToast, 2800);
 }
+function hideToast() { $('toast').classList.remove('is-visible'); toastStays = false; }
 
 /* --- 저장과 되돌리기 --- */
 function persist() {
   let ok = false;
   try { ok = store.save(localStorage, {map, liked, place}); } catch { /* 저장소를 막아 둔 브라우저 */ }
-  if (!ok && !saveWarned) { saveWarned = true; toast('이 브라우저에서는 저장되지 않아요. 창을 닫으면 지도가 사라져요.'); }
+  if (!ok && !saveWarned) { saveWarned = true; toast('이 브라우저에서는 저장되지 않아요. 창을 닫으면 지도가 사라져요.', true); }
   $('shelf-count').textContent = liked.length || '';
   $('undo-btn').disabled = !undo.length;
 }
@@ -57,6 +60,7 @@ function performUndo() {
 /* --- 화면 바꾸기 --- */
 function setScreen(name) {
   if (name === 'taste') back = screen === 'map' ? 'map' : 'start';
+  if (name !== screen && !toastStays) hideToast();
   screen = name;
   for (const s of SCREENS) $(s + '-view').hidden = s !== name;
   if (name !== 'start') return;
@@ -205,7 +209,7 @@ function bindPlace() {
 function togglePopover(open) {
   $('place-popover').hidden = !open;
   $('place-btn').setAttribute('aria-expanded', String(open));
-  if (open) $('map-place').focus();
+  if (open) { hideToast(); $('map-place').focus(); }
 }
 
 /* --- 지도 시작하기, 이어 보기 --- */

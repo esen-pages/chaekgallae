@@ -14,7 +14,6 @@
   "Segoe UI", sans-serif;
   --radius-sm: 8px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  /* 이유별 가지 색. 이름은 data/reasons.json의 id와 같다. */
 }
 
 /* --- Base Reset --- */
@@ -483,4 +482,41 @@ a:hover {
   border-top: 1px solid var(--border-subtle);
   font-size: 0.8125rem;
   color: var(--ink-muted);
+}
+
+/* --- 손으로 누르는 기기: 글자 크기는 두고 누르는 곳만 44px 이상으로 넓힌다 --- */
+@media (max-width: 768px), (pointer: coarse) {
+  .book-page .asked li a,
+  .books-page li a,
+  .doc-footer a,
+  .doc-footer span {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .books-page li + li {
+    margin-top: 0;
+  }
+
+  .book-page .rec-head a {
+    min-width: 44px;
+    margin: -8px 0;
+    padding: 11px 0;
+  }
+
+  .book-page summary {
+    padding: 13px 0;
+  }
+
+  .book-source a,
+  .book-page > p > a {
+    display: inline-block;
+    padding: 13px 0;
+  }
+
+  .book-source {
+    margin: -10px 0;
+  }
 }

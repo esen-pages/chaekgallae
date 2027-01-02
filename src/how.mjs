@@ -34,7 +34,7 @@ export function howBody({data, tables}) {
     part('AI 언급은 이렇게 세요', p('GenRank.com이 매주 여러 AI에게 같은 질문을 하고 모은 답변에서 세요. 책과 갈래가 맞는 질문만 보고, 한 답변에 여러 번 나와도 한 번으로 세요. 안 나왔다고 해서 AI가 절대 추천하지 않는 책이라는 뜻은 아니에요.'), source(data, data.weekStart)),
     part('카페와 노래', p('책의 주제를 ‘조용한’, ‘활기찬’ 같은 분위기로 바꾼 뒤, 범위에 걸친 지역에서 분위기가 가장 잘 맞는 카페 한 곳을 골라요. 비슷하면 AI 답변에 더 많이 나온 곳을 골라요.'), fact && p(fact),
       p('노래도 같은 분위기로 아티스트를 고르고, 그 아티스트를 말한 AI 답변에 적힌 곡을 골라요. 카페와 노래, 내 위치와 범위는 책의 점수와 순서를 바꾸지 않아요.'), source(data, tables.cafes?.weekStart)),
-    p(el('a', {class: 'footer-under-link', href: './about/'}, '한계와 데이터 출처 자세히 보기')),
+    p(el('a', {class: 'footer-under-link is-block', href: './about/'}, '한계와 데이터 출처 자세히 보기')),
   ].filter(Boolean);
 }
 

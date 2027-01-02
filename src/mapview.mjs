@@ -3,7 +3,7 @@ import {el} from './dom.mjs';
 import {points} from './adapter.mjs';
 import {joinWords} from './words.mjs';
 import {ROOT, branchesOf, chosenOf} from './store.mjs';
-import {apart, route, toMap, toSpot} from './spots.mjs';
+import {PIN, apart, route, toMap, toSpot} from './spots.mjs';
 
 // 가지 색. 첫 색은 출발 책이 쓰고, 가지마다 남은 색을 차례로 쓴다.
 const TONES = ['#2c5e4f', '#9e2a3b', '#3b5b7e', '#a05a1c', '#6d4c7d', '#2b727a', '#a84a32', '#5a682c', '#534f82', '#8f5465', '#4a6443', '#7a6042'];
@@ -56,9 +56,21 @@ export async function createMap(box, {onPick, onClear, onTilesFail}) {
   let circle = null, place = null;
   view.on('click', onClear);
 
-  const bounds = () => circle.getBounds();
-  const pad = () => matchMedia('(max-width: 768px)').matches ? {paddingTopLeft: [6, 44], paddingBottomRight: [6, 92]} : {padding: [28, 28]};
-  const fit = (animate = true) => { if (circle) view.fitBounds(bounds(), {...pad(), animate: animate && !matchMedia('(prefers-reduced-motion: reduce)').matches}); };
+  let shown = []; // 지금 지도에 보이는 책
+  const safe = side => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-' + side)) || 0;
+  /** 지도에서 범례와 아래 패널에 가리지 않는 자리. 왼쪽 위와 오른쪽 아래의 여백이다. */
+  const pad = () => matchMedia('(max-width: 768px)').matches ? [L.point(6 + safe('l'), 44), L.point(6 + safe('r'), 92 + safe('b'))] : [L.point(28 + safe('l'), 28), L.point(28, 28 + safe('b'))];
+  /** 범위 전체가 보이게 맞춘다. 눕힌 휴대폰처럼 낮은 화면에서는 카드가 겹치지 않을 만큼만 줄이고, 보이는 책들을 가운데에 둔다. */
+  function fit(animate = true) {
+    if (!circle) return;
+    const bounds = circle.getBounds(), [start, end] = pad(), options = {animate: animate && !matchMedia('(prefers-reduced-motion: reduce)').matches};
+    const zoom = view.getBoundsZoom(bounds, false, start.add(end)), radius = (view.project(bounds.getNorthEast(), zoom).x - view.project(bounds.getSouthWest(), zoom).x) / 2;
+    const card = view.getSize().x <= 768 ? 100 : 150, need = Math.max(card / PIN.w, 46 / PIN.h); // 카드 크기는 map.css의 .pin-book과 같다
+    if (radius >= need || !shown.length) { view.fitBounds(bounds, {...options, paddingTopLeft: start, paddingBottomRight: end}); return; }
+    const near = Math.min(view.getMaxZoom(), Math.ceil((zoom + Math.log2(need / radius)) * 10) / 10);
+    const middle = L.latLngBounds(shown.map(n => [n.at.lat, n.at.lng])).getCenter();
+    view.setView(view.unproject(view.project(middle, near).add(end.subtract(start).divideBy(2)), near), near, options);
+  }
   function setPlace(next) {
     place = next;
     if (!circle) {
@@ -72,6 +84,7 @@ export async function createMap(box, {onPick, onClear, onTilesFail}) {
   function draw(map, selected, scoreOf = n => n.score) {
     const {books, links} = visibleOf(map, selected), at = n => toSpot(place, n.at), labels = new Map();
     layer.clearLayers();
+    shown = books;
     for (const {from, to} of links) {
       const a = at(from), b = at(to), line = route(a, b, books.filter(o => o !== from && o !== to).map(at)), color = bookColor(map, to);
       const way = line.map(p => { const q = toMap(place, p); return [q.lat, q.lng]; });
@@ -97,7 +110,10 @@ export async function createMap(box, {onPick, onClear, onTilesFail}) {
     }
     return books;
   }
-  /** 보여야 할 책이 화면 밖에 있으면 범위 전체가 보이게 맞춘다. */
-  const reveal = books => { if (books.some(n => !view.getBounds().contains([n.at.lat, n.at.lng]))) fit(); };
+  /** 보여야 할 책이 화면 밖에 있거나 패널에 가리면 다시 맞춘다. */
+  function reveal(books) {
+    const [start, end] = pad(), area = L.bounds(start, view.getSize().subtract(end));
+    if (books.some(n => !area.contains(view.latLngToContainerPoint([n.at.lat, n.at.lng])))) fit();
+  }
   return {draw, fit, setPlace, reveal, resize: () => view.invalidateSize({animate: false}), pin: id => box.querySelector(`[data-id="${id}"]`)};
 }
