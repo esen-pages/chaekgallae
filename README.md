@@ -44,7 +44,7 @@ npm run dev            # dist/ 생성 후 로컬 미리보기
 | `/api/v2/regions` | 지역 이름과 지역마다 측정하는 업종 | 카페 질문이 있는 지역 고르기 |
 | `/api/v2/runs` | 주마다 측정이 끝났는지 | 자동 갱신을 시작해도 되는지 확인하기 |
 
-호출은 [scripts/sync-genrank.mjs](scripts/sync-genrank.mjs)(도서), [scripts/sync-places.mjs](scripts/sync-places.mjs)(카페와 음악), [scripts/lib/week.mjs](scripts/lib/week.mjs)(새 주 확인)가 하고, 언급 수는 [scripts/lib/exposure.mjs](scripts/lib/exposure.mjs)가 셉니다. 계산한 결과만 `src/catalog.json`, `src/cafes.json`, `src/music.json`에 저장하므로 브라우저는 API를 부르지 않습니다. API 키와 원본 응답은 저장소에 올리지 않습니다.
+호출은 [scripts/sync-genrank.mjs](scripts/sync-genrank.mjs)(도서), [scripts/sync-places.mjs](scripts/sync-places.mjs)(카페와 음악), [scripts/lib/week.mjs](scripts/lib/week.mjs)(새 주 확인)가 합니다. 도서와 카페·음악은 받기, 저장, 재시도를 맡은 [scripts/lib/genrank.mjs](scripts/lib/genrank.mjs)를 함께 씁니다. 언급 수는 [scripts/lib/exposure.mjs](scripts/lib/exposure.mjs)가 셉니다. 계산한 결과만 `src/catalog.json`, `src/cafes.json`, `src/music.json`에 저장하므로 브라우저는 API를 부르지 않습니다. API 키와 원본 응답은 저장소에 올리지 않습니다.
 
 ## 매주 자동 갱신
 [update.yml](.github/workflows/update.yml)이 매일 오전 7시 17분쯤(한국 시각) GenRank에 새 주 자료가 나왔는지 확인합니다. GitHub 사정으로 조금 늦게 시작할 수 있습니다.
@@ -60,7 +60,6 @@ GitHub의 Actions → update → Run workflow로 바로 실행할 수도 있습�
 ## 데이터 출처
 - 출처 GenRank.com
 - 한국어 위키백과 (CC BY-SA 4.0)
-- 국립중앙도서관 Open API (예정)
 
 ## AI 도구 사용 범위
 - Claude: 기획 정리, 추천 로직과 화면 코드, 책 표와 책 소개의 초안
