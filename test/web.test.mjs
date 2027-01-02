@@ -53,7 +53,7 @@ test('이유 이름은 책마다 다르고, 이미 쓴 주제는 뒤로 미룬�
 test('저장하고 다시 열면 고르지 않은 책까지 그대로다', () => {
   const box = new Map(), storage = {getItem: k => box.get(k) ?? null, setItem: (k, v) => box.set(k, v)};
   const map = pick(ask(store.start(book('demian')), 'demian', 'self'), 'wheel');
-  const s = {map, liked: store.toggleLike([], store.findBook(map, 'prince'))};
+  const s = {map, liked: store.toggleLike([], store.findBook(map, 'prince')), place: {lat: 37.5446, lng: 127.0559, km: 3, name: '성수동'}, notes: store.setNote([], store.findBook(map, 'wheel'), '오래 남는다')};
   assert(store.save(storage, s));
   assert.deepEqual(store.load(storage), JSON.parse(JSON.stringify(s)));
   assert.deepEqual(store.toggleLike(s.liked, {bookId: 'prince'}), []);
@@ -62,6 +62,17 @@ test('저장하고 다시 열면 고르지 않은 책까지 그대로다', () =>
     assert.deepEqual(store.load(storage), store.empty(), bad);
   }
   assert.equal(store.save({setItem() { throw new Error('막힘'); }}, s), false);
+});
+test('위치와 범위는 쓸 수 있는 값으로 다듬고, 감상은 40자까지 남긴다', () => {
+  assert.deepEqual(store.cleanPlace({lat: 37.544612, lng: 127.055934, km: 3.44, name: '성수동', 다른값: 1}), {lat: 37.5446, lng: 127.0559, km: 3.4, name: '성수동'});
+  assert.deepEqual([0.1, 99].map(km => store.cleanPlace({lat: 37, lng: 127, km}).km), [0.5, 20]);
+  for (const bad of [null, {}, {lat: '37', lng: 127, km: 3}, {lat: 37, lng: 127}, {lat: 137, lng: 127, km: 3}]) assert.equal(store.cleanPlace(bad), null);
+  let notes = store.setNote([], {bookId: 'a', title: '가'}, '  좋았다\n정말  ');
+  assert.equal(store.noteOf(notes, 'a'), '좋았다 정말');
+  notes = store.setNote(store.setNote(notes, {bookId: 'b', title: '나'}, '글'.repeat(60)), {bookId: 'a', title: '가'}, '다시 읽었다');
+  assert.equal([...store.noteOf(notes, 'b')].length, store.NOTE_MAX);
+  assert.deepEqual(store.lastNote(notes), {bookId: 'a', title: '가', text: '다시 읽었다'});
+  assert.deepEqual(store.setNote(notes, {bookId: 'a'}, ' ').map(n => n.bookId), ['b'], '비우면 지운다');
 });
 test('실제 자료로 지도를 크게 키워도 책이 겹치지 않고 같은 책이 두 번 나오지 않는다', () => {
   const real = read('../src/catalog.json');
@@ -93,7 +104,8 @@ test('예전에 다른 값까지 저장한 브라우저에서도 지도와 관�
   const box = new Map([[store.KEY, JSON.stringify({map, liked, notes: {demian: '지금은 쓰지 않는 값'}})]]);
   const storage = {getItem: k => box.get(k) ?? null, setItem: (k, v) => box.set(k, v)};
   const opened = store.load(storage);
-  assert.deepEqual(opened, JSON.parse(JSON.stringify({map, liked})));
+  assert.deepEqual(opened, JSON.parse(JSON.stringify({map, liked, place: null, notes: []})));
+  assert(store.needsPlace(opened.map), '위치만 정하면 새 지도로 열린다');
   assert(store.save(storage, opened));
   assert.deepEqual(store.load(storage), opened, '다시 저장해도 그대로다');
 });
