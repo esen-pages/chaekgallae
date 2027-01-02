@@ -3,7 +3,7 @@ import {loadCatalog, normalize, pickFocus, searchBooks} from './adapter.mjs';
 import {$, el} from './dom.mjs';
 import {createMap, freeTones, visibleOf} from './mapview.mjs';
 import {howBody, tasteBody} from './how.mjs';
-import {answer, bookPanel, overviewPanel} from './panel.mjs';
+import {answer, bookPanel, overviewPanel, scoreOf} from './panel.mjs';
 import {loadPlaces, regionsIn} from './places.mjs';
 import {profilePage, shelfPage} from './profile.mjs';
 import {arrange} from './spots.mjs';
@@ -259,7 +259,7 @@ const act = {
 };
 const context = () => ({data, books, map, tables, liked, act});
 function render() {
-  const books = view?.draw(map, selected) ?? visibleOf(map, selected).books;
+  const books = view?.draw(map, selected, n => scoreOf(context(), n)) ?? visibleOf(map, selected).books;
   const {title, sub, body, footer} = selected ? bookPanel(context(), selected) : overviewPanel(context());
   const top = $('panel-body').dataset.id === String(selected) ? $('panel-body').scrollTop : 0;
   $('panel-body').replaceChildren(...body);

@@ -2424,7 +2424,7 @@ summary:focus-visible,
   text-align: center;
   box-shadow: var(--shadow-pin);
   transform: translate(-50%, -50%);
-  transition: box-shadow 140ms var(--ease);
+  transition: transform 140ms var(--ease);
 }
 
 .pin-book.is-chosen {
@@ -2433,7 +2433,11 @@ summary:focus-visible,
   color: #ffffff;
 }
 
-.pin-book:hover,
+/* 마우스를 올리면 테두리 없이 살짝 커지기만 한다. 테두리는 누른 책에만 두른다 */
+.pin-book:hover {
+  transform: translate(-50%, -50%) scale(1.07);
+}
+
 .pin-book.is-active {
   box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.95), 0 0 0 5px var(--pin), 0 6px 16px rgba(31, 36, 33, 0.22);
 }
@@ -2460,6 +2464,18 @@ summary:focus-visible,
 
 .pin-book.is-chosen .pin-sub {
   color: rgba(255, 255, 255, 0.88);
+}
+
+/* 카페 이름 앞의 추천 점수 */
+.pin-score {
+  margin-right: 4px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.pin-book.is-chosen .pin-score {
+  color: #ffffff;
 }
 
 .edge-label {

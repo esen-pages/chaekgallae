@@ -1,5 +1,6 @@
 // 실제 지도 위에 범위 원, 책 핀, 가지를 그린다. 지도 배경은 OpenStreetMap, 지도 도구는 저장소에 둔 Leaflet이다.
 import {el} from './dom.mjs';
+import {points} from './adapter.mjs';
 import {joinWords} from './words.mjs';
 import {ROOT, branchesOf, chosenOf} from './store.mjs';
 import {apart, route, toMap, toSpot} from './spots.mjs';
@@ -68,14 +69,14 @@ export async function createMap(box, {onPick, onClear, onTilesFail}) {
   }
   const marker = (p, node, options) => L.marker([p.lat, p.lng], {icon: L.divIcon({className: 'pin-wrap', html: node, iconSize: [0, 0]}), keyboard: false, ...options}).addTo(layer);
 
-  function draw(map, selected) {
+  function draw(map, selected, scoreOf = n => n.score) {
     const {books, links} = visibleOf(map, selected), at = n => toSpot(place, n.at), labels = new Map();
     layer.clearLayers();
     for (const {from, to} of links) {
       const a = at(from), b = at(to), line = route(a, b, books.filter(o => o !== from && o !== to).map(at)), color = bookColor(map, to);
-      const points = line.map(p => { const q = toMap(place, p); return [q.lat, q.lng]; });
-      L.polyline(points, {color: '#fff', weight: 6, opacity: 0.75, interactive: false}).addTo(layer);
-      L.polyline(points, {color, weight: 2.5, opacity: 0.95, dashArray: to.chosen ? null : '5 6', interactive: false}).addTo(layer);
+      const way = line.map(p => { const q = toMap(place, p); return [q.lat, q.lng]; });
+      L.polyline(way, {color: '#fff', weight: 6, opacity: 0.75, interactive: false}).addTo(layer);
+      L.polyline(way, {color, weight: 2.5, opacity: 0.95, dashArray: to.chosen ? null : '5 6', interactive: false}).addTo(layer);
       // 이유 이름은 가지마다 한 번, 책과 가장 덜 겹치는 곳에 적는다.
       if (selected) for (const p of line.slice(7, 18)) {
         const room = Math.min(...books.map(o => apart(p, at(o)))), now = labels.get(to.branch);
@@ -87,10 +88,11 @@ export async function createMap(box, {onPick, onClear, onTilesFail}) {
       marker(toMap(place, p), el('span', {class: 'edge-label', style: `color:${color}`}, joinWords(b.focus ?? []) || '이어진 책'), {interactive: false, zIndexOffset: 100});
     }
     for (const n of books) {
-      const root = n.id === ROOT, sub = root ? '내 위치, 출발 책' : n.cafe?.name ?? n.author;
-      const pin = el('button', {class: `pin-book${n.chosen ? ' is-chosen' : ''}${n.id === selected ? ' is-active' : ''}`, 'data-id': n.id, style: `--pin:${bookColor(map, n)}`,
-        'aria-label': `${n.title}, ${root ? '출발 책' : n.chosen ? '고른 책' : '후보'}${n.cafe && !root ? `, 어울리는 카페 ${n.cafe.name}` : ''}`, 'aria-pressed': String(n.id === selected)},
-        el('span', {class: 'pin-title'}, n.title), el('span', {class: 'pin-sub'}, sub));
+      const root = n.id === ROOT, active = n.id === selected, score = root ? undefined : scoreOf(n);
+      const pin = el('button', {class: `pin-book${n.chosen ? ' is-chosen' : ''}${active ? ' is-active' : ''}`, 'data-id': n.id, style: `--pin:${bookColor(map, n)}`,
+        'aria-label': `${n.title}, ${root ? '출발 책' : n.chosen ? '고른 책' : '후보'}${score === undefined ? '' : `, 추천 점수 ${points(score)}점`}${n.cafe && !root ? `, 어울리는 카페 ${n.cafe.name}` : ''}`, 'aria-pressed': String(active)},
+        el('span', {class: 'pin-title'}, n.title),
+        el('span', {class: 'pin-sub'}, score !== undefined && el('strong', {class: 'pin-score'}, points(score) + '점'), root ? '내 위치, 출발 책' : n.cafe?.name ?? n.author));
       marker(n.at, pin, {zIndexOffset: n.id === selected ? 900 : 500}).on('click', () => onPick(n.id));
     }
     return books;

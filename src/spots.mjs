@@ -53,8 +53,9 @@ function findSpot({family, chosen, others, isChosen, region, parent}) {
  */
 export function arrange(old, place, {books, moods, regions, cafes, music}, check = null) {
   const map = structuredClone(old), nodes = map.nodes, list = Object.values(nodes), before = map.place;
-  const moved = !before || ['lat', 'lng', 'km'].some(k => before[k] !== place[k]);
+  const moved = !before || Boolean(map.shape) || ['lat', 'lng', 'km'].some(k => before[k] !== place[k]);
   map.place = {...place};
+  delete map.shape; // 책 표지 모양을 시험하던 때의 지도는 카드 크기에 맞춰 자리를 다시 확인한다
 
   const area = regions && regionsIn(regions, place, place.km), inArea = n => area.regions.some(r => r.id === n.cafe.regionId);
   if (area && cafes && moods) {
