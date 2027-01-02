@@ -3244,7 +3244,7 @@ label.popover-section,
 }
 
 /* --- 키가 작은 휴대전화: 첫 화면이 스크롤 없이 들어오게 여백만 줄인다 --- */
-@media (max-width: 520px) and (max-height: 700px) {
+@media (max-width: 520px) and (max-height: 840px) {
   .start-topbar {
     padding: 4px 16px;
   }
