@@ -2688,17 +2688,60 @@ summary:focus-visible,
 }
 
 /* --- 추천 원리 창 --- */
-#how {
-  width: min(460px, 100vw);
-}
-
-.how-lead {
-  font-weight: 600;
-}
-
-.guide-body .how-lead {
-  font-size: 15px;
+/* 전체 화면 창. 브라우저가 dialog에 주는 크기와 테두리를 없앤다 */
+.method-page {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
   color: var(--ink);
+  word-break: keep-all;
+}
+
+.method-page:not([open]) {
+  display: none;
+}
+
+.method-page .how-lead {
+  margin-bottom: 32px;
+  padding-bottom: 32px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.method-page .how-part {
+  padding-bottom: 32px;
+}
+
+.method-page .how-part h3 {
+  margin-bottom: 8px;
+  font-family: var(--font-sans);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.method-page .how-part p,
+.method-page .how-scores li {
+  font-size: 15px;
+}
+
+.method-page .how-part .ai-mention-source {
+  font-size: 13px;
+}
+
+/* 넓은 화면에서는 점수 항목을 이름, 설명, 점수 순서로 한 줄에 놓는다 */
+@media (min-width: 720px) {
+  .method-page .how-scores li {
+    grid-template-columns: 140px 1fr auto;
+    padding: 14px 0;
+  }
+
+  .method-page .how-text {
+    grid-column: 2;
+    grid-row: 1;
+  }
 }
 
 .how-scores {

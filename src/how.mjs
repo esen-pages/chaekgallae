@@ -1,4 +1,4 @@
-// '추천 원리' 창의 내용. 책 하나가 아니라 추천 방법 전체를 설명한다. 취향 화면에서는 밸런스를 계산한 방법을 보여 준다.
+// '추천 원리' 전체 화면과 '취향 계산 방법' 창의 내용. 추천 원리는 책 하나가 아니라 추천 방법 전체를 설명한다.
 import {el, outLink} from './dom.mjs';
 import {cafeFact, profileFact} from './facts.mjs';
 import {choices} from './store.mjs';
@@ -23,7 +23,7 @@ export const SCORE_ITEMS = [
 export function howBody({data, tables}) {
   const novels = data.books.filter(b => b.kind === 'fiction').length, fact = cafeFact(tables.cafes);
   return [
-    el('p', {class: 'how-lead'}, '좋아한 이유와 맞는 책을 먼저 찾고, 비슷하게 맞으면 AI가 덜 말한 책을 앞에 둬요.'),
+    el('h1', {class: 'taste-oneliner how-lead'}, '좋아한 이유와 맞는 책을 먼저 찾고, 비슷하게 맞으면 AI가 덜 말한 책을 앞에 둬요.'),
     part('1. 책마다 주제를 정리해요', p(`소설 ${novels}권과 비소설 ${data.books.length - novels}권에 ‘자아’, ‘방황’ 같은 주제와 두드러진 점을 적어 두었어요. 추천은 이 책들 안에서만 해요.`)),
     part('2. 고른 이유로 후보를 모아요', p('‘어떤 점이 좋았나요?’에서 고른 이유가 뚜렷한 책만 후보가 돼요. 주제가 거의 겹치지 않는 책은 빼요.')),
     part('3. 점수를 매겨요', p('아래 항목을 더한 값이 추천 점수예요. 100점을 넘으면 100점으로 적어요.'),

@@ -253,7 +253,7 @@ const act = {
   select, expand, choose, unchoose, close: () => selected ? closePanel() : narrow.matches ? setSheet(false) : setPanel(false), taste: () => openTaste('profile'), showMap: () => { if (narrow.matches) setSheet(false); else view?.fit(); },
   like(n) { liked = store.toggleLike(liked, n); persist(); render(); $('like-btn')?.focus(); toast(store.isLiked(liked, n.bookId) ? '관심 도서에 담았어요.' : '관심 도서에서 뺐어요.'); },
   unlike(b) { liked = store.toggleLike(liked, b); persist(); renderTaste(); },
-  how() { openHow('취향 계산 방법', tasteBody(context())); },
+  how() { $('how-body').replaceChildren(...tasteBody(context())); $('how').showModal(); $('how-body').scrollTop = 0; },
   async reveal(id) { selected = id; sheetOpen = false; panelOpen = true; if (back === 'map') { setScreen('map'); view?.resize(); render(); } else { await resume(); select(id, false); } },
   startWith(book) { setScreen('start'); setStartBook(book); $('open-map-btn').focus(); },
 };
@@ -331,8 +331,8 @@ function renderTaste() {
   $('tab-shelf').textContent = `관심 도서 ${liked.length}`;
   $('taste-body').replaceChildren(...(tab === 'profile' ? profilePage : shelfPage)(context()));
 }
-/** 오른쪽에서 열리는 설명 창. 지도 위쪽의 '추천 원리'와 취향 화면의 '어떻게 계산했나요?'가 함께 쓴다. */
-function openHow(title, body) { $('how-title').textContent = title; $('how-body').replaceChildren(...body); $('how').showModal(); $('how-body').scrollTop = 0; }
+/** 추천 원리 전체 화면. 지도 위에 덮어 열므로 닫으면 보던 지도가 그대로 있다. */
+function openMethod() { $('method-body').replaceChildren(...howBody(context())); $('method').showModal(); $('method-scroll').scrollTop = 0; }
 function openTaste(next) { if (!data) return; tab = next; setScreen('taste'); renderTaste(); $('taste-close').focus(); }
 function closeTaste() {
   setScreen(back);
@@ -355,7 +355,7 @@ function bind() {
   on('place-close', () => { togglePopover(false); $('place-btn').focus(); });
   on('undo-btn', performUndo);
   on('taste-btn', () => openTaste('profile'));
-  on('how-btn', () => openHow('추천 원리', howBody(context())));
+  on('how-btn', openMethod);
   on('taste-close', closeTaste);
   for (const t of ['profile', 'shelf']) on('tab-' + t, () => { tab = t; renderTaste(); });
   on('fit-btn', () => view?.fit());
