@@ -6,7 +6,7 @@ import {pickExamples} from './lib/examples.mjs';
 import {explainer} from './lib/explain.mjs';
 import {workedExample} from './lib/worked.mjs';
 import {weekFacts} from '../src/facts.mjs';
-import {bookLinks} from '../src/shops.mjs';
+import {shopLink} from '../src/shops.mjs';
 import {createHash} from 'node:crypto';
 import {cpSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import sharp from 'sharp';
@@ -153,7 +153,7 @@ for (const b of data.books) {
 ${mentionLine(b.exposure)}
 ${askedList(b)}
 <a class="start btn-primary" href="../../?book=${encodeURIComponent(b.id)}">이 책에서 지도 시작하기</a>
-<p class="book-get"><span>이 책 구하기</span>${bookLinks(b).map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.name)}</a>`).join('')}</p>
+<p class="book-get"><a href="${esc(shopLink(b))}" target="_blank" rel="noopener noreferrer">교보문고에서 이 책 구하기</a></p>
 <p class="book-ask">이 책의 어떤 점이 좋았나요? 좋아한 점에 따라 다음 책이 달라져요.</p>
 <p class="book-how">취향이 맞는 책을 먼저 찾고, 비슷하면 AI가 덜 말한 책을 앞에 둬요.</p>
 ${groups.map(g => `<section><h2>${esc(joinWords(pickFocus(data, b.id, g.reasonId)) || data.reasons.find(r => r.id === g.reasonId).label)}</h2><ul>${recommend(data, {bookId: b.id, reasonId: g.reasonId}).items.map(c => recommendation(b, g.reasonId, c)).join('\n')}</ul></section>`).join('\n')}
@@ -191,7 +191,7 @@ ${exampleList}<h2>AI 언급 수의 뜻</h2>
 <li><a href="${esc(data.genrankUrl)}">GenRank.com</a>${data.weekStart ? `, ${esc(data.weekStart)} 주` : ' (연결 전)'}</li>
 <li><a href="https://ko.wikipedia.org/">한국어 위키백과</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>. 책 분류와 문서 주소를 참고했고, 각 책의 문서는 책 페이지에 연결했어요.</li>
 <li>지도 배경은 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자, 지도 도구는 <a href="https://leafletjs.com/">Leaflet</a>이에요.</li></ul>
-<h2>개인정보</h2><p>지도와 읽은 책, 위치, 관심 도서는 이 기기의 브라우저에만 저장돼요. 책갈래 서버로 보내지 않습니다.</p><p>현재 위치는 ‘현재 위치’를 고를 때만 물어봐요. 지도 배경을 받을 때 보고 있는 구역이 OpenStreetMap에 전달되고, 지도, 음악, 도서관, 서점 링크를 누르면 검색어가 그 서비스에 전달돼요. 첫 화면과 지도의 글꼴은 jsDelivr와 Google Fonts에서 받아요.</p>`,
+<h2>개인정보</h2><p>지도와 읽은 책, 위치, 관심 도서는 이 기기의 브라우저에만 저장돼요. 책갈래 서버로 보내지 않습니다.</p><p>현재 위치는 ‘현재 위치’를 고를 때만 물어봐요. 지도 배경을 받을 때 보고 있는 구역이 OpenStreetMap에 전달되고, 지도, 음악, 서점 링크를 누르면 검색어가 그 서비스에 전달돼요. 첫 화면과 지도의 글꼴은 jsDelivr와 Google Fonts에서 받아요.</p>`,
 }));
 writeFileSync(OUT + '/404.html', page({title: '페이지를 찾을 수 없어요 | 책갈래', desc: DESC, path: '', up: new URL(SITE).pathname, image: 'og/home.png', body: `<h1>페이지를 찾을 수 없어요</h1><p>주소가 바뀌었거나 이번 주 자료에서 빠진 책이에요.</p><a class="start btn-primary" href="${new URL(SITE).pathname}">처음으로</a>`}));
 const urls = ['', 'about/', 'books/', ...data.books.map(b => b.pagePath)];

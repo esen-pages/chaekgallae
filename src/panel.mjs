@@ -3,7 +3,7 @@ import {askedOf, getReasons, pickFocus, points, recommend} from './adapter.mjs';
 import {joinWords} from './words.mjs';
 import {el, icon, outLink} from './dom.mjs';
 import {bookFact} from './facts.mjs';
-import {bookLinks} from './shops.mjs';
+import {shopLink} from './shops.mjs';
 import {cafeQuestion} from './places.mjs';
 import {ROOT, bookIds, branchesOf, choices, chosenOf, isLiked, usedThemes} from './store.mjs';
 import {bookColor, branchColor, freeTones, toneColor} from './mapview.mjs';
@@ -40,16 +40,11 @@ function reasonSection({data, map, act}, n) {
 }
 
 function whySection(ctx, n) {
-  const {data, map, act} = ctx, score = scoreOf(ctx, n);
+  const {data, map} = ctx, score = scoreOf(ctx, n);
   return [el('p', {class: 'why-line'}, score !== undefined && el('strong', {class: 'why-points'}, points(score) + '점'), el('strong', {style: `color:${bookColor(map, n)}`}, branchName(data, map.branches[n.branch]))),
     n.why && el('p', {class: 'why-text'}, n.why),
-    ...getRow(ctx, n)];
-}
-/** '이 책 고르기'와 나란히 놓는 '이 책 구하기'. 누르면 도서관과 서점 검색 링크가 아래에 펼쳐진다. */
-function getRow({act}, n) {
-  const links = el('p', {class: 'pair-links get-links', id: 'get-links', hidden: true}, bookLinks(n).map(s => outLink('deep-link-btn', s.url, s.name)));
-  const toggle = el('button', {class: 'secondary-cta', 'aria-expanded': 'false', 'aria-controls': 'get-links', onclick: () => { links.hidden = !links.hidden; toggle.setAttribute('aria-expanded', String(!links.hidden)); }}, '이 책 구하기');
-  return [el('div', {class: 'cta-row'}, !n.chosen && el('button', {class: 'primary-cta', onclick: () => act.choose(n.id)}, icon('plus'), '이 책 고르기'), toggle), links];
+    el('div', {class: 'cta-row'}, !n.chosen && el('button', {class: 'primary-cta', onclick: () => ctx.act.choose(n.id)}, icon('plus'), '이 책 고르기'),
+      el('a', {class: 'secondary-cta', href: shopLink(n), target: '_blank', rel: 'noopener noreferrer', 'aria-label': '이 책 구하기, 교보문고에서 검색'}, '이 책 구하기'))];
 }
 
 /** 이 책이 나온 질문은 모두 보이고, 나오지 않은 질문은 접어 둔다. 질문마다 GenRank 원본으로 이어진다. */

@@ -521,12 +521,8 @@ a:hover {
   }
 }
 
-/* 책 구하기: 도서관과 서점 검색 */
+/* 책 구하기 */
 .book-page .book-get {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 16px;
   margin-top: 8px;
 }
 

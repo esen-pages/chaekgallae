@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {points, recommend} from '../src/adapter.mjs';
 import {weekFacts} from '../src/facts.mjs';
-import {bookLinks} from '../src/shops.mjs';
+import {shopLink} from '../src/shops.mjs';
 import {readTable} from '../scripts/lib/books.mjs';
 import {explainer} from '../scripts/lib/explain.mjs';
 import {workedExample} from '../scripts/lib/worked.mjs';
@@ -12,12 +12,10 @@ const read = name => JSON.parse(readFileSync(new URL(`../src/${name}.json`, impo
 const data = read('catalog'), cafes = read('cafes');
 
 test('책 구하기 주소는 제목과 저자를 안전하게 담는다', () => {
-  for (const {url} of bookLinks({title: '죄와 벌 & #1?', author: '표도르'})) {
-    const q = [...new URL(url).searchParams.values()].at(-1);
-    assert.equal(q, '죄와 벌 & #1? 표도르');
-    assert(url.startsWith('https://') && !new URL(url).hash);
-  }
-  assert(bookLinks({title: '고백'}).every(l => l.url.endsWith(encodeURIComponent('고백'))), '저자가 없으면 제목만 넣는다');
+  const url = new URL(shopLink({title: '죄와 벌 & #1?', author: '표도르'}));
+  assert.equal(url.searchParams.get('keyword'), '죄와 벌 & #1? 표도르');
+  assert.equal(url.hash, '');
+  assert.equal(new URL(shopLink({title: '고백'})).searchParams.get('keyword'), '고백', '저자가 없으면 제목만 넣는다');
 });
 test('이번 주 사실의 숫자가 자료와 같다', () => {
   const facts = weekFacts(data, cafes), by = new Map(data.books.map(b => [b.id, b]));
