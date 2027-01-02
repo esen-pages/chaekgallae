@@ -6,3 +6,6 @@ raw/
 dist/
 dist.new/
 .DS_Store
+# AI Studio(제미나이)에서 받은 디자인 원본
+studio/
+studio-v2/

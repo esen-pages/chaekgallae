@@ -10,7 +10,7 @@ export async function loadPlaces(base = import.meta.url) {
 }
 
 /** 두 지점 사이의 거리(km). 지구를 공으로 보고 계산한다. */
-export function distance(a, b) {
+function distance(a, b) {
   const rad = d => d * Math.PI / 180, h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
   return 12742 * Math.asin(Math.sqrt(h));
 }
@@ -26,7 +26,7 @@ export function regionsIn(regions, here, km) {
 }
 
 /** 책의 주제를 분위기로 바꾼다. 여러 주제가 가리키는 분위기일수록 앞에 온다. */
-export const moodsOf = (moods, book) => moods.map(m => ({id: m.id, label: m.label, music: m.music, themes: book.themes.filter(t => m.themes.includes(t))}))
+const moodsOf = (moods, book) => moods.map(m => ({id: m.id, label: m.label, music: m.music, themes: book.themes.filter(t => m.themes.includes(t))}))
   .filter(m => m.themes.length).sort((a, b) => b.themes.length - a.themes.length);
 
 const story = mood => `${joinWords(mood.themes.slice(0, 2))} 이야기`;

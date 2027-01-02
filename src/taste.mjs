@@ -7,7 +7,7 @@ export const AI_SHARE = 0.05;    // AI 성향이 더할 수 있는 최대 점수
 const SETTLE = 6;     // 여섯 권이 되기 전에는 취향을 그만큼 약하게 반영한다
 const PICKED = 3;     // 직접 고른 주제는 다른 주제의 세 배로 친다
 const REGULARS = 5;   // 같은 장르에서 AI가 가장 자주 권한 책 몇 권을 단골로 볼지
-export const PROFILE_FROM = 3; // 몇 권부터 독서 성향을 보여 줄지
+const PROFILE_FROM = 3; // 몇 권부터 독서 성향을 보여 줄지
 
 // 취향 밸런스 막대에서 주제를 양쪽으로 나누는 표. 어느 쪽도 아닌 주제는 세지 않는다.
 const SIDES = [

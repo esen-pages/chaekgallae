@@ -20,7 +20,7 @@ export function scoreOf({data, map}, n) {
   return n.score ?? data.groups.find(g => g.bookId === from && g.reasonId === reasonId)?.candidates.find(c => c.bookId === n.bookId)?.score;
 }
 /** 이번 주 언급 수가 있으면 그것을, 목록에서 빠진 책이면 추천받을 때의 값과 그 주를 쓴다. */
-export function exposureOf({data, books}, n) {
+function exposureOf({data, books}, n) {
   const now = books.get(n.bookId)?.exposure;
   return {e: now ?? n.exposure, week: now ? data.weekStart : n.week};
 }
