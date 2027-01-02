@@ -3,7 +3,7 @@ import {el} from './dom.mjs';
 import {points} from './adapter.mjs';
 import {joinWords} from './words.mjs';
 import {ROOT, branchesOf, chosenOf} from './store.mjs';
-import {PIN, apart, route, toMap, toSpot} from './spots.mjs';
+import {route, spread, toMap, toSpot} from './spots.mjs';
 
 // 가지 색. 첫 색은 출발 책이 쓰고, 가지마다 남은 색을 차례로 쓴다.
 const TONES = ['#2c5e4f', '#9e2a3b', '#3b5b7e', '#a05a1c', '#6d4c7d', '#2b727a', '#a84a32', '#5a682c', '#534f82', '#8f5465', '#4a6443', '#7a6042'];
@@ -58,27 +58,109 @@ export async function createMap(box, {onPick, onClear, onTilesFail}) {
 
   let shown = []; // 지금 지도에 보이는 책
   const safe = side => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-' + side)) || 0;
-  /** 지도에서 범례와 아래 패널에 가리지 않는 자리. 왼쪽 위와 오른쪽 아래의 여백이다. */
-  const pad = () => matchMedia('(max-width: 768px)').matches ? [L.point(6 + safe('l'), 44), L.point(6 + safe('r'), 92 + safe('b'))] : [L.point(28 + safe('l'), 28), L.point(28, 28 + safe('b'))];
+  const narrow = () => matchMedia('(max-width: 768px)').matches;
+  /** 범위 전체를 보일 때의 여백. 왼쪽 위와 오른쪽 아래다. 휴대폰에서는 범례와 아래 패널을 피한다. */
+  const pad = () => narrow() ? [L.point(6 + safe('l'), 44), L.point(6 + safe('r'), 92 + safe('b'))] : [L.point(28 + safe('l'), 28), L.point(28, 28 + safe('b'))];
+  /** 책 카드를 놓을 자리의 여백. 범례와 확대 버튼에도 가리지 않게 더 넓게 비운다. */
+  const cardPad = () => [L.point(8 + safe('l'), 72), L.point(60 + (narrow() ? safe('r') : 0), (narrow() ? 116 : 64) + safe('b'))];
+
   // 지도가 움직이는 동안 Leaflet은 새 배율을 무시하거나 먼저 시작한 움직임으로 덮어쓴다. 그사이 온 맞추기는 모아 두었다가 멈춘 뒤에 한 번 한다.
   const MOVE = 400; // 맞추는 움직임(0.25초)이 확실히 끝나는 시간
-  let moving = 0, zooming = false, again = false;
-  const settle = () => { if (again && !moving && !zooming) { again = false; fit(false); } };
+  let moving = 0, zooming = false, again = null;
+  const settle = () => { if (again && !moving && !zooming) { const next = again; again = null; next(false); } };
   view.on('zoomanim', () => { zooming = true; });
   view.on('zoomend', () => { zooming = false; settle(); });
-  /** 범위 전체가 보이게 맞춘다. 눕힌 휴대폰처럼 낮은 화면에서는 카드가 겹치지 않을 만큼만 줄이고, 보이는 책들을 가운데에 둔다. */
-  function fit(animate = true) {
+  /** 배율과 가운데를 정하는 함수(aim)대로 지도를 옮긴다. 움직이는 중이면 멈춘 뒤에 그때 상태로 다시 정한다. */
+  function move(aim, animate) {
     if (!circle) return;
-    if (moving || zooming) { again = true; return; }
-    const bounds = circle.getBounds(), [start, end] = pad(), options = {animate: animate && !matchMedia('(prefers-reduced-motion: reduce)').matches};
-    if (options.animate) moving = setTimeout(() => { moving = 0; settle(); }, MOVE);
-    const zoom = view.getBoundsZoom(bounds, false, start.add(end)), radius = (view.project(bounds.getNorthEast(), zoom).x - view.project(bounds.getSouthWest(), zoom).x) / 2;
-    const card = view.getSize().x <= 768 ? 100 : 150, need = Math.max(card / PIN.w, 46 / PIN.h); // 카드 크기는 map.css의 .pin-book과 같다
-    if (radius >= need || !shown.length) { view.fitBounds(bounds, {...options, paddingTopLeft: start, paddingBottomRight: end}); return; }
-    const near = Math.min(view.getMaxZoom(), Math.ceil((zoom + Math.log2(need / radius)) * 10) / 10);
-    const middle = L.latLngBounds(shown.map(n => [n.at.lat, n.at.lng])).getCenter();
-    view.setView(view.unproject(view.project(middle, near).add(end.subtract(start).divideBy(2)), near), near, options);
+    if (moving || zooming) { if (aim !== peek || !again) again = () => move(aim, false); return; } // 기다리는 맞추기를 '필요할 때만 맞추기'로 덮어쓰지 않는다
+    const to = aim(), smooth = animate && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!to) return;
+    if (smooth) moving = setTimeout(() => { moving = 0; settle(); }, MOVE);
+    view.setView(to.center, to.zoom, {animate: smooth});
   }
+  /** area 여백을 뺀 자리의 가운데에 point가 오게 하는 지도 중심 */
+  const centerOn = (point, zoom, [start, end]) => view.unproject(view.project(point, zoom).add(end.subtract(start).divideBy(2)), zoom);
+
+  function rangeAim() {
+    const bounds = circle.getBounds(), area = pad(), zoom = view.getBoundsZoom(bounds, false, area[0].add(area[1]));
+    return {zoom, center: centerOn(bounds.getCenter(), zoom, area)};
+  }
+  const GAP_X = 20, GAP_Y = 34; // 카드 사이에 둘 틈. 위아래 틈에는 이유 이름표가 들어간다
+  let pins = new Map(), ways = [], tags = new Map(); // 지금 그린 핀, 선, 이유 이름표
+  let nudged = new Map(); // 화면이 좁아 카드가 붙을 때 살짝 옮겨 그린 자리. 저장된 자리는 바꾸지 않는다
+  let current = null; // 지금 누른 책
+  const spot = n => nudged.get(n.id) ?? n.at;
+  /** 지금 그린 카드의 크기와 원래 자리(배율 0 기준) */
+  const cards = () => shown.map(n => { const e = pins.get(n.id).node; return {n, w: e.offsetWidth, h: e.offsetHeight, at: view.project([n.at.lat, n.at.lng], 0)}; });
+  /** 두 카드의 중심이 떨어져야 하는 거리. 이어진 두 책이 옆으로 놓이면 그 사이에 이름표가 들어갈 만큼 더 벌린다. */
+  function gapOf(a, b) {
+    const branch = a.n.parent === b.n.id ? a.n.branch : b.n.parent === a.n.id ? b.n.branch : null, tag = tags.get(branch);
+    return {x: (a.w + b.w) / 2 + (tag ? tag.node.offsetWidth + 12 : GAP_X), y: (a.h + b.h) / 2 + (current ? GAP_Y : 8)};
+  }
+  /** 카드가 모두 틈을 두고 떨어지는 가장 작은 배율 */
+  function apartZoom(list) {
+    let scale = 0;
+    list.forEach((a, i) => list.slice(i + 1).forEach(b => {
+      const gap = gapOf(a, b);
+      scale = Math.max(scale, Math.min(gap.x / Math.abs(a.at.x - b.at.x), gap.y / Math.abs(a.at.y - b.at.y)));
+    }));
+    return scale ? Math.log2(scale) : -Infinity;
+  }
+  /** 범위 전체가 보이는 배율에서 카드가 붙으면 보이는 책들 쪽으로 확대한다. 모두 보이는 데까지만 확대하고, 그래도 붙는 카드는 살짝 벌려 놓는다. */
+  function cardAim() {
+    const range = rangeAim(), list = cards(), area = cardPad(), wide = apartZoom(list);
+    nudged = new Map();
+    if (wide <= range.zoom) { arrangePins(range.zoom); return range; }
+    const size = view.getSize().subtract(area[0]).subtract(area[1]);
+    const span = z => { const s = 2 ** z, x = list.flatMap(c => [c.at.x * s - c.w / 2, c.at.x * s + c.w / 2]), y = list.flatMap(c => [c.at.y * s - c.h / 2, c.at.y * s + c.h / 2]); return L.bounds([Math.min(...x), Math.min(...y)], [Math.max(...x), Math.max(...y)]); };
+    const holds = z => { const b = span(z).getSize(); return b.x <= size.x && b.y <= size.y; };
+    let zoom = Math.min(view.getMaxZoom(), Math.ceil(wide * 10) / 10);
+    while (zoom > range.zoom && !holds(zoom)) zoom -= 0.1;
+    zoom = Math.max(range.zoom, Math.round(zoom * 10) / 10);
+    const middle = span(zoom).getCenter(), corner = middle.subtract(size.divideBy(2));
+    if (zoom < wide || !holds(zoom)) {
+      const old = list.map(c => c.at.multiplyBy(2 ** zoom).subtract(corner));
+      spread(list.map((c, i) => ({x: old[i].x, y: old[i].y, w: c.w, h: c.h})), size, (a, b) => gapOf(list[a], list[b])).forEach((p, i) => {
+        if (Math.hypot(p.x - old[i].x, p.y - old[i].y) > 1) nudged.set(list[i].n.id, view.unproject(corner.add([p.x, p.y]), zoom));
+      });
+    }
+    arrangePins(zoom, L.bounds(corner, corner.add(size)));
+    return {zoom, center: centerOn(view.unproject(middle, zoom), zoom, area)};
+  }
+  /** 핀, 선, 이름표를 정한 자리에 놓는다. 이름표는 zoom 배율에서 카드와 다른 이름표에 가장 덜 가리는 선 위에 두고, area(그 배율의 좌표)를 주면 그 밖으로 나가지 않게 한다. */
+  function arrangePins(zoom, area = null) {
+    for (const [id, pin] of pins) pin.mark.setLatLng(spot(shown.find(n => n.id === id)));
+    const at = n => toSpot(place, spot(n)), spots = new Map();
+    for (const {from, to, lines} of ways) {
+      const way = route(at(from), at(to), shown.filter(o => o !== from && o !== to).map(at)).map(p => { const q = toMap(place, p); return L.latLng(q.lat, q.lng); });
+      for (const line of lines) line.setLatLngs(way);
+      if (!spots.has(to.branch)) spots.set(to.branch, []);
+      const px = way.map(p => view.project(p, zoom));
+      px.slice(1).forEach((b, i) => { for (const k of [0, 0.25, 0.5, 0.75]) spots.get(to.branch).push(px[i].multiplyBy(1 - k).add(b.multiplyBy(k))); });
+    }
+    const taken = shown.map(n => { const e = pins.get(n.id).node, p = view.project(spot(n), zoom); return {x: p.x, y: p.y, w: e.offsetWidth, h: e.offsetHeight}; });
+    for (const [id, tag] of tags) {
+      const w = tag.node.offsetWidth, h = tag.node.offsetHeight, room = p => Math.min(12, ...taken.map(o => Math.max(Math.abs(p.x - o.x) - (w + o.w) / 2, Math.abs(p.y - o.y) - (h + o.h) / 2)), ...area ? [p.x - w / 2 - area.min.x, area.max.x - p.x - w / 2, p.y - h / 2 - area.min.y, area.max.y - p.y - h / 2] : []);
+      const best = spots.get(id).reduce((a, p) => { const r = room(p); return !a || r > a.r ? {p, r} : a; }, null).p;
+      tag.mark.setLatLng(view.unproject(best, zoom));
+      taken.push({x: best.x, y: best.y, w, h});
+    }
+  }
+  /** '범위 전체 보기' 버튼 */
+  const fitRange = () => move(rangeAim, true);
+  const fit = (animate = true) => move(cardAim, animate);
+  /** 보여야 할 책이 가려지거나 카드가 붙어 있을 때만 다시 맞춘다. 이미 잘 보이면 지도를 움직이지 않는다. */
+  function peek() {
+    const [start, end] = cardPad(), area = L.bounds(start, view.getSize().subtract(end)), list = cards();
+    const seen = list.every(c => { const p = view.latLngToContainerPoint([c.n.at.lat, c.n.at.lng]), half = L.point(c.w / 2, c.h / 2); return area.contains(L.bounds(p.subtract(half), p.add(half))); });
+    if (!seen || view.getZoom() < apartZoom(list) - 0.05) return cardAim();
+    nudged = new Map();
+    const origin = view.getPixelBounds().min;
+    arrangePins(view.getZoom(), L.bounds(area.min.add(origin), area.max.add(origin)));
+    return null;
+  }
+  const reveal = () => move(peek, true);
   function setPlace(next) {
     place = next;
     if (!circle) {
@@ -87,26 +169,22 @@ export async function createMap(box, {onPick, onClear, onTilesFail}) {
     }
     circle.setLatLng([place.lat, place.lng]).setRadius(place.km * 1000);
   }
-  const marker = (p, node, options) => L.marker([p.lat, p.lng], {icon: L.divIcon({className: 'pin-wrap', html: node, iconSize: [0, 0]}), keyboard: false, ...options}).addTo(layer);
+  function marker(p, node, options) {
+    const mark = L.marker([p.lat, p.lng], {icon: L.divIcon({className: 'pin-wrap', html: node, iconSize: [0, 0]}), keyboard: false, ...options}).addTo(layer);
+    return {mark, node};
+  }
 
   function draw(map, selected, scoreOf = n => n.score) {
-    const {books, links} = visibleOf(map, selected), at = n => toSpot(place, n.at), labels = new Map();
+    const {books, links} = visibleOf(map, selected), same = books.length === shown.length && books.every(n => shown.some(o => o.id === n.id));
     layer.clearLayers();
-    shown = books;
-    for (const {from, to} of links) {
-      const a = at(from), b = at(to), line = route(a, b, books.filter(o => o !== from && o !== to).map(at)), color = bookColor(map, to);
-      const way = line.map(p => { const q = toMap(place, p); return [q.lat, q.lng]; });
-      L.polyline(way, {color: '#fff', weight: 6, opacity: 0.75, interactive: false}).addTo(layer);
-      L.polyline(way, {color, weight: 2.5, opacity: 0.95, dashArray: to.chosen ? null : '5 6', interactive: false}).addTo(layer);
-      // 이유 이름은 가지마다 한 번, 책과 가장 덜 겹치는 곳에 적는다.
-      if (selected) for (const p of line.slice(7, 18)) {
-        const room = Math.min(...books.map(o => apart(p, at(o)))), now = labels.get(to.branch);
-        if (!now || room > now.room) labels.set(to.branch, {room, p, color});
-      }
-    }
-    for (const [id, {p, color}] of labels) {
-      const b = map.branches[id];
-      marker(toMap(place, p), el('span', {class: 'edge-label', style: `color:${color}`}, joinWords(b.focus ?? []) || '이어진 책'), {interactive: false, zIndexOffset: 100});
+    shown = books; current = selected; pins = new Map(); tags = new Map();
+    if (!same) nudged = new Map();
+    ways = links.map(({from, to}) => ({from, to, lines: [
+      L.polyline([], {color: '#fff', weight: 6, opacity: 0.75, interactive: false}).addTo(layer),
+      L.polyline([], {color: bookColor(map, to), weight: 2.5, opacity: 0.95, dashArray: to.chosen ? null : '5 6', interactive: false}).addTo(layer)]}));
+    // 이유 이름은 가지마다 한 번 적는다
+    if (selected) for (const {to} of links) if (!tags.has(to.branch)) {
+      tags.set(to.branch, marker(to.at, el('span', {class: 'edge-label', style: `color:${bookColor(map, to)}`}, joinWords(map.branches[to.branch].focus ?? []) || '이어진 책'), {interactive: false, zIndexOffset: 100}));
     }
     for (const n of books) {
       const root = n.id === ROOT, active = n.id === selected, score = root ? undefined : scoreOf(n);
@@ -114,16 +192,13 @@ export async function createMap(box, {onPick, onClear, onTilesFail}) {
         'aria-label': `${n.title}, ${root ? '출발 책' : n.chosen ? '고른 책' : '후보'}${score === undefined ? '' : `, 추천 점수 ${points(score)}점`}${n.cafe && !root ? `, 어울리는 카페 ${n.cafe.name}` : ''}`, 'aria-pressed': String(active)},
         el('span', {class: 'pin-title'}, n.title),
         el('span', {class: 'pin-sub'}, score !== undefined && el('strong', {class: 'pin-score'}, points(score) + '점'), root ? '내 위치, 출발 책' : n.cafe?.name ?? n.author));
-      marker(n.at, pin, {zIndexOffset: n.id === selected ? 900 : 500}).on('click', () => onPick(n.id));
+      pins.set(n.id, marker(n.at, pin, {zIndexOffset: n.id === selected ? 900 : 500}));
+      pins.get(n.id).mark.on('click', () => onPick(n.id));
     }
+    arrangePins(view.getZoom());
     return books;
   }
-  /** 보여야 할 책이 화면 밖에 있거나 패널에 가리면 다시 맞춘다. */
-  function reveal(books) {
-    const [start, end] = pad(), area = L.bounds(start, view.getSize().subtract(end));
-    if (books.some(n => !area.contains(view.latLngToContainerPoint([n.at.lat, n.at.lng])))) fit();
-  }
   /** 지도 자리의 크기가 바뀌었을 때. 움직이던 중이면 멈추므로 끝나고 다시 맞춘다. */
-  function resize() { view.invalidateSize({animate: false}); if (moving) again = true; }
-  return {draw, fit, setPlace, reveal, resize, pin: id => box.querySelector(`[data-id="${id}"]`)};
+  function resize() { view.invalidateSize({animate: false}); if (moving) again ??= fit; }
+  return {draw, fit, fitRange, setPlace, reveal, resize, pin: id => box.querySelector(`[data-id="${id}"]`)};
 }

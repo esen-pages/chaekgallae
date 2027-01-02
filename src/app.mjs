@@ -53,7 +53,7 @@ function performUndo() {
   persist(); syncPlace();
   view?.setPlace(place);
   render();
-  if (moved) view?.fit();
+  if (moved) view?.fit(); else view?.reveal();
   toast('이전 단계로 되돌렸어요.');
 }
 
@@ -258,7 +258,7 @@ const act = {
   like(n) { liked = store.toggleLike(liked, n); persist(); render(); $('like-btn')?.focus(); toast(store.isLiked(liked, n.bookId) ? '관심 도서에 담았어요.' : '관심 도서에서 뺐어요.'); },
   unlike(b) { liked = store.toggleLike(liked, b); persist(); renderTaste(); },
   how() { $('how-body').replaceChildren(...tasteBody(context())); $('how').showModal(); $('how-body').scrollTop = 0; },
-  async reveal(id) { selected = id; sheetOpen = false; panelOpen = true; if (back === 'map') { setScreen('map'); view?.resize(); render(); } else { await resume(); select(id, false); } },
+  async reveal(id) { selected = id; sheetOpen = false; panelOpen = true; if (back === 'map') { setScreen('map'); view?.resize(); render(); view?.reveal(); } else { await resume(); select(id, false); } },
   startWith(book) { setScreen('start'); setStartBook(book); $('open-map-btn').focus(); },
 };
 const context = () => ({data, books, map, tables, liked, act});
@@ -293,9 +293,9 @@ function select(id, open = true) {
   const wasClosed = !panelOpen;
   selected = id; panelOpen = true;
   if (open) sheetOpen = true;
-  const books = render();
+  render();
   if (wasClosed) view?.resize();
-  view?.reveal(books);
+  view?.reveal();
   if (open) $('panel-title').focus({preventScroll: true});
 }
 /** 지도에서 책을 누를 때. 열어 둔 후보를 다시 누르면 선택을 풀고 출발한 책으로 돌아간다. 다른 후보는 지도에 그대로 둔다. */
@@ -310,6 +310,7 @@ function closePanel() {
   const id = selected, inside = $('panel').contains(document.activeElement);
   selected = null; sheetOpen = false;
   render();
+  view?.reveal();
   if (inside) (view?.pin(id) ?? $('sheet-bar')).focus({preventScroll: true});
 }
 function expand(id, reasonId, focus, tone, draw = true) {
@@ -318,7 +319,8 @@ function expand(id, reasonId, focus, tone, draw = true) {
   change(store.addBranch(map, id, result, focus, tone));
   selected = id; sheetOpen = false; // 휴대폰에서는 새 후보가 보이게 패널을 내린다
   if (!draw) return;
-  view?.reveal(render());
+  render();
+  view?.reveal();
   toast(`후보 ${result.items.length}권을 지도에 놓았어요.`);
   (narrow.matches ? view?.pin(store.latestBranch(map).children[0]) ?? $('sheet-bar') : $('panel-title')).focus({preventScroll: true});
 }
@@ -326,12 +328,14 @@ function expand(id, reasonId, focus, tone, draw = true) {
 function fold(branchId) {
   change(store.removeBranch(map, branchId));
   render();
+  view?.reveal();
   $('panel-title').focus({preventScroll: true});
   toast('후보를 접었어요.');
 }
 function choose(id) {
   change(store.choose(map, id), id);
   render();
+  view?.reveal();
   $('panel-body').scrollTop = 0;
   $('panel-title').focus({preventScroll: true});
   const left = 3 - store.chosenOf(map).length;
@@ -340,6 +344,7 @@ function choose(id) {
 function unchoose(id) {
   change(store.unchoose(map, id));
   render();
+  view?.reveal();
   $('panel-title').focus({preventScroll: true});
   toast('선택을 취소했어요.');
 }
@@ -355,7 +360,7 @@ function openMethod() { $('method-body').replaceChildren(...howBody(context(), J
 function openTaste(next) { if (!data) return; tab = next; setScreen('taste'); renderTaste(); $('taste-scroll').focus(); }
 function closeTaste() {
   setScreen(back);
-  if (back === 'map') { render(); view?.resize(); $('taste-btn').focus(); } else $('shelf-btn').focus();
+  if (back === 'map') { view?.resize(); render(); view?.reveal(); $('taste-btn').focus(); } else $('shelf-btn').focus();
 }
 
 function bind() {
@@ -377,7 +382,7 @@ function bind() {
   on('how-btn', openMethod);
   on('taste-close', closeTaste);
   for (const t of ['profile', 'shelf']) on('tab-' + t, () => { tab = t; renderTaste(); });
-  on('fit-btn', () => view?.fit());
+  on('fit-btn', () => view?.fitRange());
   on('sheet-bar', () => setSheet(!sheetOpen));
   on('panel-reopen', () => setPanel(true));
   on('retry-btn', boot);

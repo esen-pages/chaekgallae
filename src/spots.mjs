@@ -116,3 +116,32 @@ export function route(a, b, blocks) {
   }
   return best;
 }
+
+/**
+ * 붙은 카드를 벌려 놓은 자리. 카드는 {x, y, w, h}(x, y는 가운데)이고, size 안에서만 움직인다.
+ * gap(i, j)는 두 카드의 중심이 떨어져야 하는 거리다. 가로나 세로 한쪽만 떨어지면 된다.
+ * 가로로 벌리는 방법과 세로로 벌리는 방법을 섞어 해 보고, 덜 겹치고 덜 움직인 것을 고른다.
+ */
+export function spread(cards, size, gap) {
+  const inside = (v, half, max) => max < half * 2 ? max / 2 : Math.min(max - half, Math.max(half, v));
+  let best = null, low = Infinity;
+  for (const lean of [1, 2, 0.5, 5, 0.2]) {
+    const at = cards.map(c => ({x: inside(c.x, c.w / 2, size.x), y: inside(c.y, c.h / 2, size.y)}));
+    let left = 0;
+    for (let turn = 0; turn < 150; turn++) {
+      left = 0;
+      for (let i = 0; i < at.length; i++) for (let j = i + 1; j < at.length; j++) {
+        const a = at[i], b = at[j], need = gap(i, j), x = need.x - Math.abs(a.x - b.x), y = need.y - Math.abs(a.y - b.y);
+        if (x <= 0.5 || y <= 0.5) continue;
+        left += Math.min(x, y);
+        const k = x * lean < y ? 'x' : 'y', push = (k === 'x' ? x : y) / 2 * (a[k] <= b[k] ? 1 : -1);
+        a[k] -= push; b[k] += push;
+      }
+      at.forEach((p, i) => { p.x = inside(p.x, cards[i].w / 2, size.x); p.y = inside(p.y, cards[i].h / 2, size.y); });
+      if (!left) break;
+    }
+    const cost = left * 1000 + at.reduce((sum, p, i) => sum + Math.hypot(p.x - cards[i].x, p.y - cards[i].y), 0);
+    if (cost < low) { best = at; low = cost; }
+  }
+  return best;
+}
