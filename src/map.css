@@ -3186,3 +3186,24 @@ label.popover-section,
     word-break: keep-all;
   }
 }
+
+/* 아주 좁은 휴대폰에서는 화살표를 빼고 위치와 범위 글자를 다 보인다 */
+@media (max-width: 350px) {
+  .app-header .loc-trigger {
+    padding: 2px 5px;
+    font-size: 12px;
+  }
+
+  .app-header .loc-trigger > svg {
+    display: none;
+  }
+}
+
+/* 범례 문장이 확대 버튼 밑으로 들어가지 않게 줄을 바꾼다 */
+@container stage (max-width: 380px) {
+  .legend-help {
+    white-space: normal;
+    word-break: keep-all;
+    line-height: 1.35;
+  }
+}
