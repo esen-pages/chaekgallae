@@ -22,8 +22,16 @@ test('이번 주 사실의 숫자가 자료와 같다', () => {
   const fit = new Set(data.groups.flatMap(g => g.candidates).filter(c => points(c.score) >= 60).map(c => c.bookId));
   const none = [...fit].filter(id => by.get(id).exposure.status === 'unobserved').length;
   const first = facts.find(f => f.text.includes('취향이 잘 맞는'));
-  if (first) assert(first.text.includes(`${fit.size}권 중 ${none}권`));
+  assert.equal(Boolean(first), none > 0 && none >= fit.size * 0.3);
+  if (first) {
+    assert(first.text.includes(`${fit.size}권 중 ${none}권`));
+    assert.deepEqual([first.id, first.percent, first.count], ['unseen', Math.round(none / fit.size * 100), `${none}/${fit.size}권`]);
+  }
   for (const f of facts) { assert(f.url.startsWith('https://www.genrank.com/')); assert.match(f.week, /^\d{4}-\d\d-\d\d$/); assert(f.how); }
+});
+test('찾은 사실의 자리는 첫 화면의 책 예시 바로 위다', () => {
+  const html = readFileSync(new URL('../src/index.html', import.meta.url), 'utf8').replace(/<!-- (?!build:).*?-->/g, '');
+  assert.match(html, /<!-- build:start-fact -->\s*<div id="start-examples"/);
 });
 test('내세울 만한 차이가 없으면 사실을 쓰지 않는다', () => {
   const book = {id: 'a', title: '가', exposure: {status: 'measured', mentions: 1, responses: 20}, questions: [[0, 1]]};

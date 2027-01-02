@@ -27,12 +27,14 @@ export function profileFact(data, profile) {
   return profile.independence <= SAME ? `${who} 자주 권하는 책과 거의 같은 취향이에요.` : `${who} 자주 권하는 책과 ${profile.independence}% 다른 취향이에요.`;
 }
 
-/** 이번 주 자료 전체에서 찾은 사실. {text, how, url}의 목록이며, 추천 원리와 안내 페이지가 함께 쓴다. how는 센 방법, url은 근거가 되는 GenRank 페이지다. */
+/** 이번 주 자료 전체에서 찾은 사실. {text, how, url}의 목록이며, 추천 원리와 안내 페이지가 함께 쓴다. how는 센 방법, url은 근거가 되는 GenRank 페이지다.
+ * 첫 화면은 id가 'unseen'인 사실을 percent와 count로 짧게 적는다. */
 export function weekFacts(data, cafes) {
   const books = new Map(data.books.map(b => [b.id, b])), out = [];
   const absent = b => b?.exposure.status === 'unobserved', pct = (a, b) => Math.round(a / b * 100);
   const fits = [...new Set(data.groups.flatMap(g => g.candidates.filter(c => points(c.score) >= GOOD).map(c => c.bookId)))].map(id => books.get(id)), unseen = fits.filter(absent);
   if (unseen.length >= fits.length * 0.3 && unseen.length) out.push({
+    id: 'unseen', percent: pct(unseen.length, fits.length), count: `${unseen.length}/${fits.length}권`,
     text: `취향이 잘 맞는 책 ${fits.length}권 중 ${unseen.length}권(${pct(unseen.length, fits.length)}%)은 관련 질문의 AI 답변에 한 번도 나오지 않았어요.`,
     how: `다른 책에서 추천 점수 ${GOOD}점 이상으로 이어지는 책을 모두 모아, 갈래가 맞는 질문의 AI 답변에 나왔는지 하나씩 확인했어요.`, url: data.genrankUrl});
   const missing = data.books.filter(absent), other = missing.filter(b => b.exposure.elsewhere);

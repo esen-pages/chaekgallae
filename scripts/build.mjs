@@ -20,6 +20,8 @@ const DESC = '좋아한 점은 이어 가고, 평소 AI 추천에서 놓치기 �
 // 추천 하나의 점수를 항목별로 푸는 함수와, 추천 원리에 보일 계산 예시
 const explain = explainer(data, readTable());
 const example = workedExample(data, explain);
+// 이번 주 자료에서 찾은 사실. 첫 화면과 안내 페이지가 함께 쓴다.
+const facts = weekFacts(data, JSON.parse(readFileSync('src/cafes.json', 'utf8')));
 
 // 만드는 동안 사이트가 비지 않게 옆에 따로 만들고, 다 되면 dist와 한 번에 바꾼다.
 const OUT = 'dist.new';
@@ -89,7 +91,9 @@ function fillStart(html) {
   const groups = Map.groupBy(table('regions'), r => r.parent ?? r.name), rank = name => (FIRST.indexOf(name) + 1) || 99;
   const regions = [...groups].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b, 'ko')).map(([name, list]) =>
     `<optgroup label="${esc(name)}">${list.sort((a, b) => Number(Boolean(a.parent)) - Number(Boolean(b.parent)) || a.name.localeCompare(b.name, 'ko')).map(r => `<option value="${r.lat},${r.lng}"${r.id === 'seoul-jongno' ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</optgroup>`).join('');
+  const unseen = facts.find(f => f.id === 'unseen');
   const parts = {
+    'start-fact': unseen ? `<p class="start-fact">취향이 잘 맞는 책의 <strong>${unseen.percent}%</strong>는 AI 답변에 한 번도 나오지 않았어요. <a class="start-fact-how" href="./about/#fact-unseen">${unseen.count}, 어떻게 셌나요?</a></p>` : '',
     // 첫 예시만 보이게 둔다. 나머지는 inert라서 누르거나 키보드로 고를 수 없고, app.mjs가 차례로 보여 준다.
     // 누르면 지도가 열리고, 자바스크립트가 없으면 시작 책의 페이지로 간다.
     'start-examples': examples.map(({from, to, reason}, i) => `<div class="ticker-slide${i ? '" inert' : ' is-current"'}><a class="ticker-pair" href="./${esc(from.pagePath)}" data-book="${esc(from.id)}" data-reason="${esc(reason.id)}">${side(from, 'AI가 자주 말한 책', 'left')}<span class="ticker-bridge"><span class="ticker-reason">${esc(reason.label)}</span>${arrow}</span>${side(to, 'AI가 덜 말한 책', 'right')}</a></div>`).join('\n        '),
@@ -165,8 +169,7 @@ for (let i = 0; i < data.books.length; i += 8)
   await Promise.all(data.books.slice(i, i + 8).map(b => card(`${OUT}/og/${b.id}.png`, b.title, b.author || '이 책에서 이어지는 다음 책')));
 
 // 추천 원리 창과 같은 사실과 계산 예시. 자바스크립트 없이도 읽을 수 있게 안내 페이지에도 적는다.
-const facts = weekFacts(data, JSON.parse(readFileSync('src/cafes.json', 'utf8')));
-const factList = facts.length ? `<h2>이번 주 자료에서 찾은 사실</h2><ul>${facts.map(f => `<li><strong>${esc(f.text)}</strong> ${esc(f.how)} <a href="${esc(f.url)}">출처 GenRank.com</a>, ${esc(f.week)} 주</li>`).join('\n')}</ul>\n` : '';
+const factList = facts.length ? `<h2>이번 주 자료에서 찾은 사실</h2><ul>${facts.map(f => `<li${f.id ? ` id="fact-${f.id}"` : ''}><strong>${esc(f.text)}</strong> ${esc(f.how)} <a href="${esc(f.url)}">출처 GenRank.com</a>, ${esc(f.week)} 주</li>`).join('\n')}</ul>\n` : '';
 const exampleList = example ? `<h2>점수를 매기는 과정</h2><p>『${esc(example.from)}』의 ‘${esc(example.reason)}’ 면이 좋았다고 골랐을 때, 『${esc(example.to)}』의 추천 점수는 ${example.total}점이에요. 아래 점수를 모두 더한 값이에요.</p>
 <ul>${example.rows.map(r => `<li><strong>${esc(r.name)} ${r.value}점</strong> ${esc(r.text)}</li>`).join('')}</ul>\n` : '';
 mkdirSync(OUT + '/about', {recursive: true});

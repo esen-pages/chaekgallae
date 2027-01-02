@@ -519,6 +519,41 @@ a {
   }
 }
 
+/* 이번 주 자료에서 찾은 사실 */
+.start-fact {
+  margin-top: 30px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+.start-fact strong {
+  font-weight: 700;
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 작은 글씨지만 누르는 곳은 44px로 둔다. 넓힌 만큼 여백을 당긴다 */
+.start-fact-how {
+  display: block;
+  width: fit-content;
+  margin: -12px auto -14px;
+  padding: 13px 8px;
+  font-size: 12px;
+  color: var(--ink-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.start-fact-how:hover {
+  color: var(--green);
+}
+
+.start-fact + .ticker-viewport {
+  margin-top: 14px;
+}
+
 /* Vertically Scrolling Transition Ticker */
 .ticker-viewport {
   position: relative;
@@ -652,7 +687,7 @@ a {
   width: min(560px, 100%);
   border: none;
   border-top: 1px solid #eceae4;
-  margin: 26px 0 30px;
+  margin: 16px 0 20px;
 }
 
 .resume-section {
@@ -3205,5 +3240,71 @@ label.popover-section,
     white-space: normal;
     word-break: keep-all;
     line-height: 1.35;
+  }
+}
+
+/* --- 키가 작은 휴대전화: 첫 화면이 스크롤 없이 들어오게 여백만 줄인다 --- */
+@media (max-width: 520px) and (max-height: 700px) {
+  .start-topbar {
+    padding: 4px 16px;
+  }
+
+  .start-center {
+    padding: 4px 16px;
+  }
+
+  .llm-heading {
+    margin-bottom: 8px;
+    font-size: 24px;
+  }
+
+  .llm-sub {
+    margin-bottom: 14px;
+  }
+
+  .start-scope-row {
+    margin-top: 8px;
+  }
+
+  .scope-area {
+    margin-top: 2px;
+  }
+
+  .start-fact {
+    margin-top: 10px;
+    font-size: 13.5px;
+  }
+
+  .ticker-viewport {
+    height: 70px;
+    margin-top: 12px;
+  }
+
+  .start-fact + .ticker-viewport {
+    margin-top: 4px;
+  }
+
+  .start-divider {
+    margin: 6px 0;
+  }
+
+  .resume-section {
+    flex-flow: row wrap;
+    justify-content: center;
+    gap: 0 12px;
+  }
+
+  .resume-clean-btn {
+    flex-shrink: 0;
+  }
+
+  .resume-caption {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+  }
+
+  .start-bottom-meta {
+    padding: 0 16px 2px;
   }
 }
