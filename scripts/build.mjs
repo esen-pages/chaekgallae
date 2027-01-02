@@ -1,3 +1,4 @@
+import {pickCafe, regionsIn} from '../src/places.mjs';
 // src와 catalog.json으로 dist를 만든다: 앱, 책별 페이지, 공유 이미지, 안내 페이지, 사이트맵.
 import {askedOf, pickFocus, points, recommend} from '../src/adapter.mjs';
 import {joinWords} from '../src/words.mjs';
@@ -23,7 +24,8 @@ if (!DESC) throw new Error('src/index.html에서 한 줄 소개(llm-sub)를 찾�
 const explain = explainer(data, readTable());
 const example = workedExample(data, explain);
 // 이번 주 자료에서 찾은 사실. 첫 화면과 안내 페이지가 함께 쓴다.
-const facts = weekFacts(data, JSON.parse(readFileSync('src/cafes.json', 'utf8')));
+const cafes = JSON.parse(readFileSync('src/cafes.json', 'utf8'));
+const facts = weekFacts(data, cafes);
 
 // 만드는 동안 사이트가 비지 않게 옆에 따로 만들고, 다 되면 dist와 한 번에 바꾼다.
 const OUT = 'dist.new';
@@ -74,6 +76,8 @@ ${lines.map((l, i) => `<text x="80" y="${top + i * size * 1.24}" font-size="${si
 }
 
 mkdirSync(OUT + '/og', {recursive: true});
+await card(OUT + '/og/books.png', '전체 책 보기', '책 제목을 골라 추천 근거를 확인하세요');
+await card(OUT + '/og/about.png', '추천 방법과 출처', '취향과 AI 언급률이 추천에 반영되는 과정');
 await card(OUT + '/og/home.png', '좋아한 책에서 뻗어 가는 독서 지도', '최근에 재밌게 읽은 책이 있나요?');
 writeFileSync(OUT + '/index.html', readFileSync(OUT + '/index.html', 'utf8').replace('<link rel="icon"', social('책갈래: 좋아한 책에서 뻗어 가는 독서 지도', DESC, SITE, SITE + 'og/home.png') + `<meta name="twitter:description" content="${esc(DESC)}">\n<link rel="icon"`));
 
@@ -83,10 +87,34 @@ function addVersion(html) {
   const map = {imports: Object.fromEntries(code.filter(f => f.endsWith('.mjs')).map(f => ['./' + f, './' + f + VERSION]))};
   return html.replace(/((?:href|src)="\.\/[\w-]+\.(?:mjs|css))"/g, `$1${VERSION}"`).replace('<link rel="stylesheet"', `<script type="importmap">${JSON.stringify(map)}</script>\n<link rel="stylesheet"`);
 }
+// 같은 집계에 여러 질문이 포함된다. 대표 질문과 전체 근거를 구분한다.
+function sourceLink(b) {
+  const [q] = askedOf(data, b).first;
+  if (!q) return '';
+  const label = esc(b.title + ' 대표 질문 · ' + q.text);
+  return `<a href="${esc(q.url)}" target="_blank" rel="noopener noreferrer" aria-label="${label}" title="${label}">대표 질문 ↗</a>`;
+}
+
 function fillStart(html) {
   const examples = pickExamples(data);
   if (!examples.length) throw new Error('시작 화면에 보여 줄 예시가 없습니다.');
-  const side = (b, label, where) => `<span class="ticker-book-${where}"><span class="ticker-caption">${label}</span><span class="ticker-title">${esc(b.title)}</span><span class="ticker-count">답변 ${b.exposure.responses}개 중 ${b.exposure.mentions}개</span></span>`;
+  const districts = table('regions'), moods = table('moods');
+  const center = districts.find(r => r.id === 'seoul-jongno');
+  const area = center && regionsIn(districts, center, 3);
+  const side = (b, label, where) => `<div class="ticker-book-${where}">
+    <span class="ticker-caption">${label}</span>
+    <a class="ticker-title" href="./${esc(b.pagePath)}" title="${esc(b.title)} 상세 보기">${esc(b.title)}</a>
+    <span class="ticker-count">답변 ${b.exposure.responses}개 중 ${b.exposure.mentions}개</span>
+    ${sourceLink(b)}
+  </div>`;
+  function actions(to) {
+    const cafe = area && pickCafe({moods, cafes}, to, area);
+    return `<div class="example-actions">
+      <a href="./${esc(to.pagePath)}#questions">추천 책 근거</a>
+      <a href="${esc(shopLink(to))}" target="_blank" rel="noopener noreferrer">교보문고에서 찾기 ↗</a>
+      ${cafe ? `<a href="${esc(cafe.maps.naver)}" title="${esc(cafe.name)}" target="_blank" rel="noopener noreferrer">카페 지도 ↗</a>` : ''}
+    </div>${cafe ? `<small>종로구 출발 예시 · ${esc(cafe.region)} ${esc(cafe.name)} · <a href="${esc(cafe.questionUrl || cafe.url)}" target="_blank" rel="noopener noreferrer">GenRank ${esc(cafe.weekStart)} 주 ↗</a></small>` : ''}`;
+  }
   const arrow = '<svg class="ticker-arrow-svg" viewBox="0 0 80 14" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><path d="M2 7h74M70 2l6 5-6 5"/></svg>';
   // 지역 고르기 목록. 상위 지역으로 묶고, 수도권과 광역시를 먼저 둔다. 값은 "위도,경도"다.
   const FIRST = ['서울특별시', '경기도', '인천광역시', '부산광역시', '대구광역시', '대전광역시', '광주광역시', '울산광역시', '세종특별자치시'];
@@ -99,7 +127,17 @@ function fillStart(html) {
     'start-fact': unseen ? `<p class="start-fact">${esc(unseen.short).replace(`${unseen.percent}%`, '<strong>$&</strong>')} <a class="start-fact-how" href="./about/#fact-unseen">${unseen.count}, 어떻게 셌나요?</a></p>` : '',
     // 첫 예시만 보이게 둔다. 나머지는 inert라서 누르거나 키보드로 고를 수 없고, app.mjs가 차례로 보여 준다.
     // 누르면 지도가 열리고, 자바스크립트가 없으면 시작 책의 페이지로 간다.
-    'start-examples': examples.map(({from, to, reason}, i) => `<div class="ticker-slide${i ? '" inert' : ' is-current"'}><a class="ticker-pair" href="./${esc(from.pagePath)}" data-book="${esc(from.id)}" data-reason="${esc(reason.id)}">${side(from, 'AI가 자주 말한 책', 'left')}<span class="ticker-bridge"><span class="ticker-reason">${esc(reason.label)}</span>${arrow}</span>${side(to, 'AI가 덜 말한 책', 'right')}</a></div>`).join('\n        '),
+    'start-examples': examples.map(({from, to, reason}, i) => `<div class="ticker-slide${i ? '" inert' : ' is-current"'}>
+      <div class="ticker-pair">
+        ${side(from, 'AI가 자주 말한 책', 'left')}
+        <a class="ticker-bridge" href="./?book=${encodeURIComponent(from.id)}" data-book="${esc(from.id)}" data-reason="${esc(reason.id)}">
+          <span class="ticker-reason">${esc(reason.label)}</span>${arrow}<span>지도 열기</span>
+        </a>
+        ${side(to, 'AI가 덜 말한 책', 'right')}
+      </div>
+      <small>출처 GenRank.com · ${esc(data.weekStart)} 주 · 책 제목을 누르면 상세 페이지가 열려요</small>
+      ${actions(to)}
+    </div>`).join('\n'),
     regions,
     'score-example': JSON.stringify(example).replaceAll('<', '\\u003c'), // 글에 태그가 섞여도 script가 끝나지 않게 한다
     'start-week': data.weekStart ? `, ${esc(data.weekStart)} 주` : '',
@@ -116,7 +154,7 @@ writeFileSync(OUT + '/index.html', addVersion(fillStart(readFileSync(OUT + '/ind
 // 시작 화면의 "전체 책 보기"가 여는 목록. 제목을 가나다순으로 놓는다.
 mkdirSync(OUT + '/books', {recursive: true});
 writeFileSync(OUT + '/books/index.html', page({
-  title: '전체 책 보기 | 책갈래', desc: `책갈래에서 시작할 수 있는 책 ${data.books.length}권입니다.`, path: 'books/', up: '../', image: 'og/home.png', kind: 'books-page',
+  title: '전체 책 보기 | 책갈래', desc: `책갈래에서 시작할 수 있는 책 ${data.books.length}권입니다.`, path: 'books/', up: '../', image: 'og/books.png', kind: 'books-page',
   body: `<h1>전체 책 보기</h1><p>책갈래에서 시작할 수 있는 책 ${data.books.length}권이에요.</p>
 <ul>${[...data.books].sort((a, b) => a.title.localeCompare(b.title, 'ko')).map(b => `<li><a href="../${esc(b.pagePath)}">${esc(b.title)}</a>${b.author ? ` ${esc(b.author)}` : ''}</li>`).join('')}</ul>`,
 }));
@@ -132,9 +170,9 @@ function mentionLine(e) {
 // 언급 수를 센 질문들. 지도 오른쪽 창과 같은 내용이고, details라서 자바스크립트 없이도 펼쳐진다.
 function askedList(b) {
   const {none, first, more, count} = askedOf(data, b);
-  if (!first.length) return ''; // 판단 보류인 책
+  if (!first.length) return '<p id="questions">판단 보류로 질문별 집계가 없어요.</p>';
   const list = part => `<ul>${part.map(q => `<li><a href="${esc(q.url)}" target="_blank" rel="noopener noreferrer">${esc(q.text)}</a><span>${count(q)}</span></li>`).join('')}</ul>`;
-  return `<section class="asked"><h2>AI에게 물은 질문</h2>${none ? '<p>이 질문들의 답변에는 없었어요.</p>' : ''}${list(first)}${more.length ? `<details><summary>질문 더 보기</summary>${list(more)}</details>` : ''}</section>`;
+  return `<section id="questions" class="asked"><h2>AI에게 물은 질문</h2>${none ? '<p>이 질문들의 답변에는 없었어요.</p>' : ''}${list(first)}${more.length ? `<details><summary>질문 더 보기</summary>${list(more)}</details>` : ''}</section>`;
 }
 function aiText(e) {
   if (e.status === 'measured') return `AI 답변 ${e.responses}개 중 ${e.mentions}개에서 나왔어요 (${week}). 덜 나온 책일수록 점수를 더 받아요.`;
@@ -147,7 +185,8 @@ function scoreDetails(from, reasonId, c) {
   return `<details><summary>점수 자세히 보기</summary><dl>${row('취향', taste, 'is-main')}${row(`‘${esc(reason)}’ 면이 특히 뚜렷해요.`, shown.reason)}${row(`겹치는 주제: ${esc(shared.join(', '))}`, shown.overlap)}${row(`고른 이유의 주제를 함께 다뤄요: ${esc(focus.join(', '))}`, shown.focus)}${row('AI 언급', shown.ai, 'is-main', aiText(c.exposure))}${row('장르가 다른 책', shown.genre, 'is-main')}</dl></details>`;
 }
 const recommendation = (from, reasonId, c) => `<li><div class="rec-head"><a href="../../${esc(c.book.pagePath)}">${esc(c.book.title)}</a><span class="rec-score"><strong>${points(c.score)}점</strong> / 100점</span></div>
-${c.book.author ? `<p class="rec-author">${esc(c.book.author)}</p>` : ''}<p class="rec-why">${esc(c.why)}</p>${scoreDetails(from, reasonId, c)}</li>`;
+${c.book.author ? `<p class="rec-author">${esc(c.book.author)}</p>` : ''}<p class="rec-why">${esc(c.why)}</p>${scoreDetails(from, reasonId, c)}
+<p class="rec-author"><a href="../../${esc(c.book.pagePath)}#questions">추천 근거</a> · ${sourceLink(c.book)} <a href="${esc(shopLink(c.book))}" target="_blank" rel="noopener noreferrer">교보문고에서 찾기 ↗</a></p></li>`;
 
 for (const b of data.books) {
   const groups = data.groups.filter(g => g.bookId === b.id);
@@ -177,7 +216,7 @@ const exampleList = example ? `<h2>점수를 매기는 과정</h2><p>『${esc(ex
 <ul>${example.rows.map(r => `<li><strong>${esc(r.name)} ${r.value}점</strong> ${esc(r.text)}</li>`).join('')}</ul>\n` : '';
 mkdirSync(OUT + '/about', {recursive: true});
 writeFileSync(OUT + '/about/index.html', page({
-  title: '추천 방법과 출처 | 책갈래', desc: '책갈래가 책을 고르는 방법, 데이터 출처와 한계를 설명합니다.', path: 'about/', up: '../', image: 'og/home.png',
+  title: '추천 방법과 출처 | 책갈래', desc: '책갈래가 책을 고르는 방법, 데이터 출처와 한계를 설명합니다.', path: 'about/', up: '../', image: 'og/about.png',
   body: `<h1>추천 방법과 출처</h1>
 ${factList}<h2>책을 고르는 방법</h2><ul>
 <li>소설 ${data.books.filter(b => b.kind === 'fiction').length}권과 인문·과학·경제·에세이 같은 비소설 ${data.books.filter(b => b.kind !== 'fiction').length}권의 주제어와 두드러진 점을 AI(Claude)로 정리해 두었어요. 고른 이유가 두드러지고 주제가 많이 겹치는 책부터 찾아요.</li>

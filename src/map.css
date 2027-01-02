@@ -3281,3 +3281,37 @@ label.popover-section,
     padding: 0 16px 2px;
   }
 }
+
+
+/* 시작 화면의 도서별 근거와 바로 가기 */
+.start-center .ticker-viewport {
+  height: auto;
+  display: grid;
+  margin-top: 22px;
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+.ticker-viewport .ticker-slide {
+  position: relative;
+  grid-area: 1 / 1;
+  flex-direction: column;
+  gap: 5px;
+  padding: 4px 0;
+  min-width: 0;
+  color: #55635c;
+  font-size: 12px;
+}
+.ticker-slide small { font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+.ticker-slide a { display: block; color: #245944; text-decoration: underline; text-underline-offset: 3px; padding: 5px 0; }
+.ticker-slide small a { display: inline; }
+.ticker-slide .ticker-pair { cursor: default; width: 100%; padding-block: 0; }
+.ticker-slide .ticker-bridge { display: flex; text-decoration: none; }
+.ticker-slide .ticker-count { color: #56655c; }
+.example-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; }
+.example-actions a { font-weight: 600; padding: 8px 0; }
+@media (max-width: 480px) {
+  .ticker-slide .ticker-pair { gap: 4px; padding: 0; }
+  .ticker-bridge { max-width: 80px; }
+  .ticker-slide .ticker-title { white-space: normal; overflow-wrap: anywhere; }
+  .example-actions { column-gap: 10px; }
+}

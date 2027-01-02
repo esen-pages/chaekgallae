@@ -85,7 +85,7 @@ export function bookPanel(ctx, id) {
   return {
     title: n.title, sub: `${kicker}${n.author ? ', ' + n.author : ''}`,
     body: [head(kicker, n.title, n.author, act.close, '책 정보 닫기'),
-      el('p', {class: 'detail-intro-text'}, b ? b.intro : '이번 자료에서 빠진 책이에요.', b && ' ', b && outLink('detail-wiki-link', './' + b.pagePath, '자세히')),
+      el('p', {class: 'detail-intro-text'}, b ? b.intro : '이번 자료에서 빠진 책이에요.', b && ' ', b && outLink('detail-wiki-link', './' + b.pagePath, '도서 상세 페이지')),
       !root && whySection(ctx, n), n.chosen && reasonSection(ctx, n), b && mentionSection(ctx, n), pairSection(ctx, n)].flat().filter(Boolean),
     footer: [el('button', {class: 'detail-fav-footer-btn' + (on ? ' is-liked' : ''), id: 'like-btn', 'aria-pressed': String(on), onclick: () => act.like(n)}, icon('heart'), '관심 도서'),
       !root && n.chosen && el('button', {class: 'detail-fav-footer-btn', onclick: () => act.unchoose(id)}, '선택 취소')].filter(Boolean),

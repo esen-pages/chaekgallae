@@ -69,7 +69,7 @@ function setScreen(name) {
 /* --- 첫 화면의 추천 예시: 4초마다 다음 예시로 바꾼다 --- */
 function rotateExamples() {
   const box = $('start-examples'), items = [...box.querySelectorAll('.ticker-slide')], mouse = matchMedia('(hover: hover)');
-  const STEP = 500, STAY = 4000;
+  const STEP = 500, STAY = 10000;
   let now = 0, waited = 0;
   const showExample = next => {
     for (const e of items) e.classList.remove('is-exiting'); // 먼저 사라진 예시를 다시 위로 올려 둔다
@@ -86,7 +86,7 @@ function rotateExamples() {
     begin(book, a.dataset.reason);
   });
   // 마우스를 올렸거나, 키보드로 링크를 골랐거나, 책을 고르는 중이거나, 다른 화면이나 탭을 볼 때는 멈춘다.
-  const paused = () => still.matches || document.hidden || screen !== 'start' || $('book-search').value || (mouse.matches && box.matches(':hover')) || box.querySelector('a:focus-visible');
+  const paused = () => still.matches || document.hidden || screen !== 'start' || $('book-search').value || (mouse.matches && box.matches(':hover')) || box.matches(':focus-within') || !mouse.matches;
   if (items.length < 2) return;
   setInterval(() => {
     if (paused()) { waited = 0; return; }

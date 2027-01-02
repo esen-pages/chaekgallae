@@ -17,6 +17,13 @@
 - 지도, 위치, 관심 도서는 쓰는 사람의 브라우저에만 저장됩니다.
 - 지도 배경은 OpenStreetMap에서 받고, 지도 도구 Leaflet 1.9.4는 `src/vendor/leaflet`에 두었습니다.
 
+## 추천과 출처 직접 확인하기
+
+- [첫 화면](https://esen-pages.github.io/chaekgallae/)의 두 책 제목은 각각 별도 상세 페이지로 연결됩니다. 가운데 ‘지도 열기’로 기존 추천을 이어 갈 수 있습니다.
+- 각 수치 아래 ‘대표 질문’은 집계에 포함된 질문 한 건입니다. 제목을 눌러 전체 질문과 답변 수를 확인하세요. [도서 목록](https://esen-pages.github.io/chaekgallae/books/) · [마션의 근거](https://esen-pages.github.io/chaekgallae/book/w1311946/#questions)
+- 예시의 교보문고 링크는 추천 책 검색, 카페 지도는 종로구에서 출발한 예시의 장소 검색입니다. 개인 위치는 실제 지도에서 선택합니다.
+- 저장된 데이터로 확인하려면 키 없이 `npm ci --ignore-scripts`, `npm run build`, `node scripts/verify-pages.mjs`, `node scripts/serve.mjs` 순서로 실행합니다. 첫 HTML, 도서별 근거, 공유 이미지와 링크 생성을 검사합니다. 외부 사이트의 응답은 별도 확인이 필요합니다.
+
 ## 어떻게 추천하나요
 고른 이유와 주제가 잘 맞는 책을 먼저 찾습니다. 비슷하게 잘 맞는 책끼리는 GenRank 자료에서 AI가 덜 언급한 책에 가산점을 줍니다. 계산식과 예시는 [PRD의 추천 알고리즘](PRD.md#추천-알고리즘)에 있습니다.
 
