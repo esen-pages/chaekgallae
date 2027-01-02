@@ -16,7 +16,7 @@ const SPOTS = Array.from({length: 600}, (_, i) => {
 const lngKm = lat => LNG_KM * Math.cos(lat * Math.PI / 180);
 /** 위도·경도를 내 위치에서 본 자리로 바꾼다. 내 위치가 (0, 0), 원의 가장자리까지가 1이다. */
 export const toSpot = (place, at) => ({x: (at.lng - place.lng) * lngKm(place.lat) / place.km, y: (at.lat - place.lat) * LAT_KM / place.km});
-const toMap = (place, p) => ({lat: +(place.lat + p.y * place.km / LAT_KM).toFixed(5), lng: +(place.lng + p.x * place.km / lngKm(place.lat)).toFixed(5)});
+export const toMap = (place, p) => ({lat: +(place.lat + p.y * place.km / LAT_KM).toFixed(5), lng: +(place.lng + p.x * place.km / lngKm(place.lat)).toFixed(5)});
 
 /** 두 책이 떨어진 정도. 1 이상이면 이름표가 겹치지 않는다. */
 export const apart = (a, b) => Math.max(Math.abs(a.x - b.x) / PIN.w, Math.abs(a.y - b.y) / PIN.h);
@@ -66,6 +66,7 @@ export function arrange(old, place, {books, moods, regions, cafes, music}, check
     }
   }
   if (moods && music) {
+    for (const n of list) if (n.music && n.music.song === undefined) delete n.music; // 곡 없이 아티스트만 저장하던 때의 지도는 다시 고른다
     const used = new Set(list.map(n => n.music?.slug)), genres = new Set(list.map(n => n.music?.genre));
     for (const n of list) if (!n.music && books.has(n.bookId)) {
       const artist = pickArtist({moods, music}, books.get(n.bookId), used, genres);
@@ -94,4 +95,23 @@ export function arrange(old, place, {books, moods, regions, cafes, music}, check
     n.at = toMap(place, next); done.set(n.id, next);
   }
   return map;
+}
+
+/**
+ * 두 책을 잇는 선. 곧은 선이 다른 책 뒤로 지나가면 조금씩 휘어 피해 간다. 지나는 점들을 돌려준다.
+ * blocks는 피할 책들의 자리다. 어떻게 휘어도 겹치면 가장 덜 겹치는 선을 고른다.
+ */
+export function route(a, b, blocks) {
+  const hits = p => blocks.some(o => Math.abs(p.x - o.x) < PIN.w / 2 + 0.02 && Math.abs(p.y - o.y) < PIN.h / 2 + 0.02);
+  let best = null, low = Infinity;
+  for (const bend of [0.08, -0.08, 0.25, -0.25, 0.45, -0.45, 0.7, -0.7]) {
+    const mid = {x: (a.x + b.x) / 2 - (b.y - a.y) * bend, y: (a.y + b.y) / 2 + (b.x - a.x) * bend};
+    const line = Array.from({length: 25}, (_, i) => {
+      const t = i / 24, s = 1 - t;
+      return {x: s * s * a.x + 2 * s * t * mid.x + t * t * b.x, y: s * s * a.y + 2 * s * t * mid.y + t * t * b.y};
+    });
+    const cost = line.filter(hits).length + Math.abs(bend) * 0.1;
+    if (cost < low) { best = line; low = cost; }
+  }
+  return best;
 }

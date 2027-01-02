@@ -5,8 +5,7 @@
 // branches: 책에서 뻗은 이유 {id, parent, reasonId, focus, dir, children}. focus는 이름표에 쓴 주제다. 고르지 않은 책도 늘 펼쳐 둔다.
 export const KEY = 'chaekgallae.v2';
 export const ROOT = 'n1';
-export const NOTE_MAX = 40; // 감상 글자 수
-export const empty = () => ({map: null, liked: [], place: null, notes: []});
+export const empty = () => ({map: null, liked: [], place: null});
 
 const edit = (map, change) => { const next = structuredClone(map); change(next); return next; };
 const brief = ({id, title, author}) => ({bookId: id, title, author});
@@ -31,14 +30,17 @@ export function status(map, id) {
 /** 지도에서 이미 이름표로 쓴 주제. */
 export const usedThemes = map => new Set(Object.values(map.branches).flatMap(b => b.focus ?? []));
 
+/** 고른 책을 고른 순서대로 돌려준다. 순서를 저장하지 않던 때의 지도는 지도에 놓인 순서를 쓴다. */
+export const chosenOf = map => Object.values(map.nodes).filter(n => n.chosen).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+
 /** 추천에 반영할 선택: 시작 책을 포함해 고른 책과, 그 책에서 좋았다고 고른 주제. */
-export const choices = map => Object.values(map.nodes).filter(n => n.chosen)
+export const choices = map => chosenOf(map)
   .map(n => ({bookId: n.bookId, focus: branchesOf(map, n.id).flatMap(b => b.focus ?? [])}));
 
 const DIRS = ['right', 'left', 'down', 'up'];
 
-/** 추천 결과를 새 가지로 붙인다. 시작 책의 가지는 비어 있는 쪽부터 놓는다. */
-export function addBranch(map, parentId, result, focus = []) {
+/** 추천 결과를 새 가지로 붙인다. 시작 책의 가지는 비어 있는 쪽부터 놓는다. tone은 가지 색의 번호다. */
+export function addBranch(map, parentId, result, focus = [], tone = null) {
   return edit(map, m => {
     const parent = m.nodes[parentId], used = branchesOf(m, parentId).map(b => b.dir);
     const count = d => used.filter(x => x === d).length;
@@ -49,12 +51,12 @@ export function addBranch(map, parentId, result, focus = []) {
       m.nodes[n] = {id: n, ...brief(i.book), parent: parentId, branch: id, dir, chosen: false, why: i.why, score: i.score, exposure: i.exposure, week: result.weekStart};
       return n;
     });
-    m.branches[id] = {id, parent: parentId, reasonId: result.reasonId, focus, dir, children};
+    m.branches[id] = {id, parent: parentId, reasonId: result.reasonId, focus, dir, children, ...tone !== null && {tone}};
   });
 }
 export const latestBranch = map => Object.values(map.branches).at(-1);
 
-export const choose = (map, id) => edit(map, m => { m.nodes[id].chosen = true; });
+export const choose = (map, id) => edit(map, m => { m.nodes[id].chosen = true; m.nodes[id].order = m.seq++; });
 export const unchoose = (map, id) => id === ROOT ? map : edit(map, m => { m.nodes[id].chosen = false; });
 
 export const isLiked = (liked, bookId) => liked.some(b => b.bookId === bookId);
@@ -70,14 +72,6 @@ export function cleanPlace(p) {
 /** 예전에 저장한 마인드맵인지. 책과 가지는 그대로 있고 위치만 정하면 된다. */
 export const needsPlace = map => Boolean(map) && !map.place;
 
-/** 감상을 적거나 고친다. 빈 글이면 지운다. 마지막에 적은 감상이 맨 뒤에 온다. 지도와 따로 두어 되돌리기를 눌러도 남는다. */
-export function setNote(notes, {bookId, title}, text) {
-  const clean = [...text.replace(/\s+/gu, ' ').trim()].slice(0, NOTE_MAX).join('').trim(), rest = notes.filter(n => n.bookId !== bookId);
-  return clean ? [...rest, {bookId, title, text: clean}] : rest;
-}
-export const noteOf = (notes, bookId) => notes.find(n => n.bookId === bookId)?.text ?? '';
-export const lastNote = notes => notes.at(-1) ?? null;
-
 function valid(map) {
   return Boolean(map?.nodes?.[ROOT]) && Number.isInteger(map.seq)
     && Object.values(map.nodes).every(n => n.id === ROOT || map.nodes[n.parent] && map.branches[n.branch]?.children.includes(n.id))
@@ -88,11 +82,10 @@ export function load(storage) {
     const s = JSON.parse(storage.getItem(KEY));
     const map = valid(s?.map) ? s.map : null;
     if (map && 'place' in map && !cleanPlace(map.place)) delete map.place; // 위치가 잘못 저장됐으면 책은 살리고 위치만 다시 묻는다
-    const list = (x, ok) => Array.isArray(x) ? x.filter(ok) : [];
-    return {map, liked: list(s?.liked, b => b?.bookId && b.title), place: cleanPlace(s?.place), notes: list(s?.notes, n => n?.bookId && typeof n.text === 'string')};
+    return {map, liked: Array.isArray(s?.liked) ? s.liked.filter(b => b?.bookId && b.title) : [], place: cleanPlace(s?.place)};
   } catch { return empty(); }
 }
 /** 저장이 막혀 있으면 false. 화면은 계속 쓸 수 있다. */
-export function save(storage, {map, liked, place = null, notes = []}) {
-  try { storage.setItem(KEY, JSON.stringify({map, liked, place, notes})); return true; } catch { return false; }
+export function save(storage, {map, liked, place = null}) {
+  try { storage.setItem(KEY, JSON.stringify({map, liked, place})); return true; } catch { return false; }
 }

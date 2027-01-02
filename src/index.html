@@ -5,438 +5,228 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>책갈래: 좋아한 책에서 뻗어 가는 독서 지도</title>
 <meta name="description" content="좋아한 점은 이어 가고, 평소 AI 추천에서 놓치기 쉬운 책도 만나 보세요.">
-<meta name="theme-color" content="#F6F8FA">
+<meta name="theme-color" content="#fcfcfb">
 <link rel="icon" href="./icon.svg">
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./map.css">
 <link rel="modulepreload" href="./adapter.mjs">
+<link rel="modulepreload" href="./taste.mjs">
 <link rel="modulepreload" href="./store.mjs">
-<link rel="modulepreload" href="./layout.mjs">
+<link rel="modulepreload" href="./places.mjs">
+<link rel="modulepreload" href="./spots.mjs">
+<link rel="modulepreload" href="./facts.mjs">
 <link rel="modulepreload" href="./words.mjs">
+<link rel="modulepreload" href="./dom.mjs">
+<link rel="modulepreload" href="./mapview.mjs">
+<link rel="modulepreload" href="./panel.mjs">
+<link rel="modulepreload" href="./how.mjs">
+<link rel="modulepreload" href="./profile.mjs">
 <link rel="preload" href="./catalog.json" as="fetch" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@600;700&display=swap" media="print" onload="this.media='all'">
 <script type="module" src="./app.mjs"></script>
 </head>
 <body>
-<!-- Top Header -->
-<header id="app-header" class="app-header is-start">
-  <div class="header-brand-zone">
-    <button id="brand-home-btn" class="brand-btn" type="button" aria-label="책갈래 시작 화면">
-      <svg
-        class="brand-mark"
-        viewBox="0 0 20 20"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M5 3h10v14l-5-3.2L5 17V3z" />
-      </svg>
-      <span>책갈래</span>
-    </button>
-    <span id="header-sample-note" class="header-sample-note hidden"></span>
-  </div>
+<!-- 첫 화면: 책, 위치, 범위를 정하고 지도를 연다 -->
+<section id="start-view" class="start-screen" aria-label="책갈래 시작 화면">
+  <header class="start-topbar">
+    <div class="brand-lockup">
+      <svg class="brand-bookmark-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-4-6 4V4.5Z"/></svg>
+      <span class="brand-wordmark">책갈래</span>
+    </div>
+    <nav class="start-nav-links" aria-label="상단 메뉴">
+      <button id="shelf-btn" type="button" class="start-nav-link">내 책장<span id="shelf-count" class="start-nav-count"></span></button>
+      <button id="guide-btn" type="button" class="start-nav-link">안내</button>
+    </nav>
+  </header>
 
-  <nav class="header-nav" aria-label="주요 메뉴">
-    <button id="open-library-btn" class="nav-btn" type="button">
-      <span>내 책장</span>
-      <span id="library-count" class="nav-count hidden">0</span>
-    </button>
-    <button id="open-info-btn" class="nav-btn" type="button">안내</button>
-    <button id="new-map-btn" class="nav-btn hidden" type="button">새 지도</button>
-  </nav>
-</header>
+  <main class="start-center">
+    <h1 class="llm-heading">최근에 재밌게 읽은 책이 있나요?</h1>
+    <p class="llm-sub">좋아한 점은 이어 가고, 평소 AI 추천에서 놓치기 쉬운 책도 만나 보세요.</p>
 
-<!-- Start Screen -->
-<main id="start-view" class="start-view">
-  <div class="start-inner">
-    <h1 class="start-heading">최근에 재밌게 읽은 책이 있나요?</h1>
-    <p class="start-tagline">
-      좋아한 점은 이어 가고, 평소 AI 추천에서 놓치기 쉬운 책도 만나 보세요.
-    </p>
-
-    <div class="search-box-wrap">
-      <div class="search-input-shell">
-        <svg
-          class="search-icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <circle cx="11" cy="11" r="7" />
-          <line x1="16.65" y1="16.65" x2="21" y2="21" />
-        </svg>
-        <input
-          id="book-search-input"
-          class="search-input"
-          type="text"
-          placeholder="책 제목이나 저자를 입력하세요"
-          autocomplete="off"
-          spellcheck="false"
-          role="combobox"
-          aria-expanded="false"
-          aria-autocomplete="list"
-          aria-controls="search-results-list"
-          aria-label="책 제목이나 저자 검색"
-        />
-        <button
-          id="search-clear-btn"
-          class="search-clear-btn hidden"
-          type="button"
-          aria-label="검색어 지우기"
-        >
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <line x1="6" y1="6" x2="18" y2="18" />
-            <line x1="18" y1="6" x2="6" y2="18" />
-          </svg>
-        </button>
+    <div class="prompt-wrap">
+      <div class="search-bar-clean">
+        <svg class="search-bar-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="book-search" type="text" autocomplete="off" spellcheck="false" placeholder="책 제목이나 저자를 입력하세요" role="combobox" aria-label="책 제목이나 저자 검색" aria-expanded="false" aria-autocomplete="list" aria-controls="book-results">
+        <button id="search-clear" type="button" class="search-clear" aria-label="검색어 지우기" hidden><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </div>
-
-      <div
-        id="search-results-list"
-        class="search-dropdown hidden"
-        role="listbox"
-        aria-label="검색 결과"
-      ></div>
+      <div id="book-results" class="autocomplete-list" role="listbox" aria-label="검색 결과" hidden></div>
     </div>
 
-    <div id="search-feedback" class="search-feedback hidden" role="status" aria-live="polite"></div>
+    <div class="start-scope-row" role="group" aria-label="내 위치와 범위">
+      <label class="scope-select-wrap">
+        <span class="sr-only">내 위치</span>
+        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg>
+        <!-- 지역 목록은 scripts/build.mjs가 data/regions.json으로 넣는다. -->
+        <select id="start-place" class="scope-select"><option value="">현재 위치</option><!-- build:regions --></select>
+        <svg class="icon scope-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </label>
+      <span class="scope-dot" aria-hidden="true">·</span>
+      <div class="radius-bar-control">
+        <div class="radius-slider-stack">
+          <div class="radius-thumb-track" aria-hidden="true"><span class="radius-thumb-value"></span></div>
+          <input id="start-km" class="radius-range" type="range" min="0.5" max="20" step="0.1" value="3" aria-label="범위">
+          <div class="radius-ticks" aria-hidden="true"><span class="radius-tick is-first">0.5km</span><span class="radius-tick" style="left:48.7%">10km</span><span class="radius-tick is-last" style="left:100%">20km</span></div>
+        </div>
+      </div>
+    </div>
+    <p id="start-area" class="scope-area" aria-live="polite"></p>
+    <p id="start-notice" class="inline-notice start-scope-notice" role="status" hidden></p>
+    <button id="open-map-btn" type="button" class="primary-cta start-open" hidden>지도 열기</button>
 
-    <!-- 실제 추천 예시. 내용은 scripts/build.mjs가 빌드할 때 넣고, app.mjs가 차례로 바꾼다. -->
-    <div id="start-examples" class="start-examples">
+    <!-- 실제 추천 예시. 내용은 scripts/build.mjs가 빌드할 때 넣고, app.mjs가 차례로 바꾼다. 누르면 그 책과 이유로 지도가 열린다. -->
+    <div id="start-examples" class="ticker-viewport" aria-label="AI가 자주 말한 책과 덜 말한 책 연결 예시">
         <!-- build:start-examples -->
     </div>
 
-    <div id="resume-bar" class="resume-bar hidden">
-      <button id="resume-map-btn" class="btn-secondary" type="button">이어서 보기</button>
-      <span id="resume-meta" class="resume-meta"></span>
+    <div id="resume" class="resume-section" hidden>
+      <hr class="start-divider">
+      <button id="resume-btn" type="button" class="resume-clean-btn">이어서 보기</button>
+      <p id="resume-caption" class="resume-caption"></p>
     </div>
-  </div>
+    <noscript><p>지도를 쓰려면 자바스크립트가 필요해요. <a class="footer-under-link" href="./books/">전체 책 보기</a>와 <a class="footer-under-link" href="./about/">추천 방법과 출처</a>는 그대로 볼 수 있어요.</p></noscript>
+  </main>
 
   <!-- 측정 주는 scripts/build.mjs가 빌드할 때 넣는다. -->
-  <p class="start-footer-note">
-    <a href="./books/">전체 책 보기</a>
-    <span><a href="https://www.genrank.com/ko-kr/c/content-books" target="_blank" rel="noopener noreferrer">출처 GenRank.com</a><!-- build:start-week --></span>
-  </p>
-</main>
+  <footer class="start-bottom-meta">
+    <a class="footer-under-link" href="./books/">전체 책 보기</a>
+    <span><a class="footer-under-link" href="https://www.genrank.com/ko-kr/c/content-books" target="_blank" rel="noopener noreferrer">출처 GenRank.com</a><!-- build:start-week --></span>
+  </footer>
+</section>
 
-<!-- Mindmap Workspace -->
-<main id="map-view" class="map-view hidden" aria-label="독서 마인드맵">
-  <div
-    id="map-viewport"
-    class="map-viewport"
-    tabindex="0"
-    aria-label="마인드맵 캔버스. 끌어서 이동하고, 방향키로 이동하거나 더하기와 빼기 키로 확대·축소할 수 있습니다."
-  >
-    <div id="map-world" class="map-world">
-      <svg
-        id="map-edges-svg"
-        class="map-edges-svg"
-        viewBox="-4000 -4000 8000 8000"
-        aria-hidden="true"
-      ></svg>
-      <div id="map-nodes-layer"></div>
-    </div>
-  </div>
-
-  <!-- Quiet status legend (desktop only) -->
-  <div class="map-legend" aria-hidden="true">
-    <span class="legend-item"><span class="legend-swatch is-new"></span>새 후보</span>
-    <span class="legend-item"><span class="legend-swatch is-unchosen"></span>고르지 않은 책</span>
-    <span class="legend-item"><span class="legend-swatch is-read"></span>선택한 책</span>
-  </div>
-
-  <!-- Canvas Controls -->
-  <div class="map-controls" role="toolbar" aria-label="지도 조작">
-    <button id="undo-btn" class="ctrl-btn" type="button" disabled aria-label="한 단계 되돌리기">
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M9 14L4 9l5-5" />
-        <path d="M20 20v-7a4 4 0 0 0-4-4H4" />
-      </svg>
-      <span class="ctrl-label-hide-xs">되돌리기</span>
-    </button>
-    <span class="ctrl-divider" aria-hidden="true"></span>
-    <button id="zoom-out-btn" class="ctrl-btn" type="button" aria-label="축소">
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        aria-hidden="true"
-      >
-        <line x1="5" y1="12" x2="19" y2="12" />
-      </svg>
-    </button>
-    <span id="zoom-readout" class="zoom-readout">100%</span>
-    <button id="zoom-in-btn" class="ctrl-btn" type="button" aria-label="확대">
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        aria-hidden="true"
-      >
-        <line x1="12" y1="5" x2="12" y2="19" />
-        <line x1="5" y1="12" x2="19" y2="12" />
-      </svg>
-    </button>
-    <span class="ctrl-divider" aria-hidden="true"></span>
-    <button id="fit-all-btn" class="ctrl-btn" type="button" aria-label="전체 보기">
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M15 3h6v6" />
-        <path d="M9 21H3v-6" />
-        <path d="M21 3l-7 7" />
-        <path d="M3 21l7-7" />
-      </svg>
-      <span>전체 보기</span>
-    </button>
-  </div>
-
-  <a class="map-source" href="https://www.genrank.com/ko-kr/c/content-books" target="_blank" rel="noopener noreferrer">출처 GenRank.com</a>
-</main>
-
-<!-- Loading View -->
-<main id="loading-view" class="full-state hidden" aria-live="polite">
-  <div class="state-card">
-    <div class="state-spinner" aria-hidden="true"></div>
-    <h1 class="state-title">책 지도를 불러오는 중이에요</h1>
-    <p class="state-desc">잠시만 기다려 주세요.</p>
-  </div>
-</main>
-
-<!-- Error View -->
-<main id="error-view" class="full-state hidden" role="alert">
-  <div class="state-card">
-    <h1 class="state-title">데이터를 불러오지 못했어요</h1>
-    <p class="state-desc">
-      인터넷 연결을 확인한 뒤 다시 시도해 주세요.
-    </p>
-    <button id="retry-load-btn" class="btn-primary" type="button">다시 시도</button>
-  </div>
-</main>
-
-<!-- Backdrop for drawers -->
-<div id="sheet-backdrop" class="sheet-backdrop" aria-hidden="true"></div>
-
-<!-- Evidence Panel (Book Detail & GenRank Evidence) -->
-<aside
-  id="evidence-panel"
-  class="evidence-panel"
-  role="dialog"
-  aria-modal="false"
-  aria-labelledby="evidence-title"
-  aria-hidden="true"
->
-  <div class="sheet-handle" aria-hidden="true"></div>
-  <div class="panel-header">
-    <div>
-      <div id="evidence-status" class="panel-kicker"></div>
-      <h2 id="evidence-title" class="panel-title" tabindex="-1"></h2>
-      <p id="evidence-author" class="panel-author"></p>
-    </div>
-    <button id="evidence-close-btn" class="icon-close-btn" type="button" aria-label="추천 근거 닫기">
-      <svg
-        width="18"
-        height="18"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        aria-hidden="true"
-      >
-        <line x1="6" y1="6" x2="18" y2="18" />
-        <line x1="18" y1="6" x2="6" y2="18" />
-      </svg>
-    </button>
-  </div>
-  <div id="evidence-body" class="panel-body"></div>
-  <div id="evidence-footer" class="panel-footer"></div>
-</aside>
-
-<!-- Saved Books / Library Drawer -->
-<aside
-  id="library-drawer"
-  class="library-drawer"
-  role="dialog"
-  aria-modal="true"
-  aria-labelledby="library-drawer-title"
-  aria-hidden="true"
->
-  <div class="panel-header">
-    <div>
-      <div class="panel-kicker">이 브라우저에 저장된 목록</div>
-      <h2 id="library-drawer-title" class="panel-title">내 책장</h2>
-    </div>
-    <button id="library-close-btn" class="icon-close-btn" type="button" aria-label="내 책장 닫기">
-      <svg
-        width="18"
-        height="18"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        aria-hidden="true"
-      >
-        <line x1="6" y1="6" x2="18" y2="18" />
-        <line x1="18" y1="6" x2="6" y2="18" />
-      </svg>
-    </button>
-  </div>
-  <div class="drawer-tabs" role="tablist" aria-label="책장 분류">
-    <button
-      id="tab-read"
-      class="drawer-tab"
-      type="button"
-      role="tab"
-      aria-selected="true"
-      data-tab="read"
-    >
-      선택한 책
-    </button>
-    <button
-      id="tab-liked"
-      class="drawer-tab"
-      type="button"
-      role="tab"
-      aria-selected="false"
-      data-tab="liked"
-    >
-      관심 도서
-    </button>
-  </div>
-  <div id="library-list" class="drawer-list" role="tabpanel"></div>
-</aside>
-
-<!-- Info / Methodology Modal -->
-<div id="info-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="info-modal-title">
-  <div class="modal-dialog">
-    <div class="panel-header">
-      <div>
-        <div class="panel-kicker">서비스 안내</div>
-        <h2 id="info-modal-title" class="panel-title">추천 방법과 데이터 출처</h2>
-      </div>
-      <button id="info-close-btn" class="icon-close-btn" type="button" aria-label="안내 닫기">
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          aria-hidden="true"
-        >
-          <line x1="6" y1="6" x2="18" y2="18" />
-          <line x1="18" y1="6" x2="6" y2="18" />
-        </svg>
+<!-- 취향 지도 -->
+<div id="map-view" class="app-shell" hidden>
+  <header class="app-header">
+    <div class="header-left">
+      <button id="home-btn" type="button" class="header-brand" aria-label="책갈래 시작 화면">책갈래</button>
+      <span class="header-divider" aria-hidden="true"></span>
+      <button id="place-btn" type="button" class="loc-trigger" aria-expanded="false" aria-controls="place-popover">
+        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+        <span id="place-text" class="loc-trigger-text"></span>
+        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
       </button>
     </div>
-    <div class="modal-body">
-      <div class="info-block">
-        <h3>추천 방법</h3>
-        <p>
-          고른 이유가 두드러지고 주제가 많이 겹치는 책을 최대 3권까지 펼칩니다. 비슷하게 잘 맞는 책끼리는 AI 답변에 덜 나온 책을 앞에 놓습니다. 고르지 않은 책도 가지에 남아 언제든 다시 고를 수 있습니다.
-        </p>
-      </div>
-      <div class="info-block">
-        <h3>데이터 출처</h3>
-        <p>
-          AI 답변 속 언급 수는 GenRank.com 자료로 셉니다. <strong id="info-data-note"></strong> 책의 주제어는 AI(Claude)로 정리했고, 책 정보는 한국어 위키백과를 참고했습니다.
-        </p>
-      </div>
-      <div class="info-block">
-        <h3>한계와 유의점</h3>
-        <p>
-          AI 답변에서 덜 언급된다는 것이 책의 완성도나 가치를 뜻하지는 않습니다. 표본 질문과 측정 시점에 따라 숫자는 달라질 수 있습니다. 이번에 모은 답변에 없던 책은 '답변에 없음'(AI가 아예 추천하지 않는다는 뜻은 아닙니다), 제목이 겹치거나 답변이 부족하면 '판단 보류'로 표시합니다.
-        </p>
-      </div>
-      <div class="info-block">
-        <h3>저장 방식</h3>
-        <p>
-          펼친 지도와 관심 도서는 이 브라우저에만 보관하고 서버로 보내지 않습니다.
-        </p>
-      </div>
-      <div class="info-block">
-        <a
-          class="genrank-link"
-          href="https://www.genrank.com/ko-kr/c/content-books"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          GenRank.com 도서 페이지 열기 ↗</a>
-          <a class="genrank-link" style="margin-left: 16px" href="./about/">자세한 설명 보기
-        </a>
-      </div>
+    <div class="header-actions">
+      <button id="undo-btn" type="button" class="tool-btn" disabled aria-label="한 단계 되돌리기">
+        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+        <span class="btn-label-desktop">되돌리기</span>
+      </button>
+      <button id="taste-btn" type="button" class="tool-btn" aria-label="내 취향">
+        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m16.2 7.8-2.2 6.2-6.2 2.2L10 10Z"/></svg>
+        <span class="btn-label-desktop">취향</span>
+      </button>
+      <button id="how-btn" type="button" class="tool-btn" aria-label="추천 원리">
+        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3Z"/></svg>
+        <span class="btn-label-desktop">추천 원리</span>
+      </button>
+      <button id="new-btn" type="button" class="tool-btn" aria-label="새 지도">
+        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span class="btn-label-desktop">새 지도</span>
+      </button>
     </div>
-    <div class="modal-footer">
-      <button id="info-ok-btn" class="btn-primary" type="button">확인</button>
+
+    <div id="place-popover" class="loc-popover" role="dialog" aria-label="내 위치와 범위 바꾸기" hidden>
+      <div class="popover-head">
+        <h2 class="popover-title">내 위치와 범위</h2>
+        <button id="place-close" type="button" class="icon-circle-btn" aria-label="닫기"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+      <label class="popover-section">
+        <span class="popover-label">내 위치</span>
+        <span class="scope-select-wrap is-popover"><select id="map-place" class="scope-select"></select><svg class="icon scope-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+      </label>
+      <div class="popover-section">
+        <div class="popover-label">범위</div>
+        <div class="radius-bar-control is-popover">
+          <div class="radius-slider-stack">
+            <div class="radius-thumb-track" aria-hidden="true"><span class="radius-thumb-value"></span></div>
+            <input id="map-km" class="radius-range" type="range" min="0.5" max="20" step="0.1" value="3" aria-label="범위">
+            <div class="radius-ticks" aria-hidden="true"><span class="radius-tick is-first">0.5km</span><span class="radius-tick" style="left:48.7%">10km</span><span class="radius-tick is-last" style="left:100%">20km</span></div>
+          </div>
+        </div>
+        <p id="map-area" class="scope-area" aria-live="polite"></p>
+        <p id="map-notice" class="inline-notice" role="status" hidden></p>
+      </div>
+      <p class="popover-help">범위를 바꿔도 책 추천과 점수는 바뀌지 않아요.</p>
     </div>
+  </header>
+
+  <div class="workspace">
+    <main class="map-stage" aria-label="취향 지도">
+      <div id="map"></div>
+      <div class="map-legend">
+        <span class="legend-item"><span class="legend-chosen" aria-hidden="true"></span>고른 책</span>
+        <span class="legend-item"><span class="legend-candidate" aria-hidden="true"></span>후보</span>
+        <span class="legend-item legend-help">선은 걷는 길이 아니고, 책 자리는 카페의 정확한 위치가 아니에요.</span>
+      </div>
+      <button id="fit-btn" type="button" class="map-fit-btn" aria-label="범위 전체 보기"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <div class="map-source-stamp"><a href="https://www.genrank.com/ko-kr/c/content-books" target="_blank" rel="noopener noreferrer">출처 GenRank.com</a><span id="map-week"></span></div>
+      <p id="map-fallback" class="map-fallback" role="status" hidden>지도 배경을 받지 못했어요. 책과 가지는 그대로 볼 수 있어요.</p>
+      <button id="panel-reopen" type="button" class="panel-reopen-btn" hidden><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span class="panel-reopen-label">내 지도</span></button>
+    </main>
+
+    <aside id="panel" class="detail-panel" aria-label="책 정보">
+      <button id="sheet-bar" type="button" class="sheet-handle-bar" aria-expanded="false" aria-controls="panel-body">
+        <span class="sheet-grab-pill" aria-hidden="true"></span>
+        <span class="sheet-peek-row"><span class="sheet-peek-text"><span id="peek-title" class="sheet-peek-title"></span><span id="peek-sub" class="sheet-peek-sub"></span></span><span id="sheet-label" class="sheet-toggle-label"></span></span>
+      </button>
+      <div id="panel-body" class="detail-scroll"></div>
+      <div id="panel-footer" class="detail-footer" hidden></div>
+    </aside>
   </div>
 </div>
 
-<!-- Confirm New Map Modal -->
-<div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
-  <div class="modal-dialog is-compact">
-    <div class="panel-header">
-      <div>
-        <h2 id="confirm-modal-title" class="panel-title">새 지도를 시작할까요?</h2>
-      </div>
-    </div>
-    <div class="modal-body">
-      <p id="confirm-modal-desc" style="margin: 0; font-size: 0.9375rem; line-height: 1.6; color: var(--ink-secondary); word-break: keep-all;">
-        새 지도를 시작하면 현재 펼친 가지와 고르지 않은 후보 기록이 지워집니다. 관심 도서는 그대로 남습니다.
-      </p>
-    </div>
-    <div class="modal-footer">
-      <button id="confirm-cancel-btn" class="btn-secondary" type="button">취소</button>
-      <button id="confirm-ok-btn" class="btn-danger" type="button">새 지도 시작</button>
+<!-- 내 취향과 책장 -->
+<section id="taste-view" class="taste-page" aria-label="내 취향" hidden>
+  <header class="taste-page-header">
+    <div class="taste-page-brand">책갈래 <span>내 취향</span></div>
+    <button id="taste-close" type="button" class="taste-back-btn"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>돌아가기</button>
+  </header>
+  <div class="taste-page-tabs-wrap">
+    <div class="taste-page-tabs-inner" role="tablist" aria-label="취향 보기">
+      <button id="tab-profile" type="button" class="drawer-tab" role="tab" aria-controls="taste-body">성향과 경로</button>
+      <button id="tab-shelf" type="button" class="drawer-tab" role="tab" aria-controls="taste-body">관심 도서</button>
     </div>
   </div>
-</div>
+  <main class="taste-page-scroll"><div id="taste-body" class="taste-page-container" role="tabpanel"></div></main>
+</section>
 
-<!-- Toast Region -->
-<div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
-<noscript>지도를 쓰려면 자바스크립트가 필요해요. <a href="./about/">추천 방법과 출처</a>는 그대로 볼 수 있어요.</noscript>
+<section id="loading-view" class="full-state" aria-live="polite" hidden>
+  <p class="state-title">책 지도를 불러오는 중이에요</p>
+  <p class="state-desc">잠시만 기다려 주세요.</p>
+</section>
+<section id="error-view" class="full-state" role="alert" hidden>
+  <p class="state-title">책 자료를 불러오지 못했어요</p>
+  <p class="state-desc">인터넷 연결을 확인한 뒤 다시 시도해 주세요.</p>
+  <button id="retry-btn" type="button" class="resume-clean-btn">다시 시도</button>
+</section>
+
+<!-- dialog라서 열린 동안 초점이 안에서만 돌고, Esc로 닫힌다 -->
+<dialog id="guide" class="side-drawer" aria-labelledby="guide-title">
+  <div class="drawer-header"><h2 id="guide-title" class="drawer-title">책갈래 안내</h2><form method="dialog"><button class="icon-circle-btn" aria-label="닫기"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></form></div>
+  <div class="drawer-body guide-body">
+    <p>좋아한 책에서 출발해, 마음에 든 점을 따라 다음 책으로 취향을 넓혀 가는 지도예요. 책마다 분위기가 어울리는 카페와 음악을 곁들여요.</p>
+    <h3>어떻게 쓰나요</h3>
+    <p>책과 내 위치, 범위를 정하고 지도를 열어요. 책을 누르고 좋았던 점을 고르면 다음 책이 최대 세 권 나와요. ‘이 책 고르기’를 누르면 지도에 남고, 그 책에서 또 이어 갈 수 있어요.</p>
+    <h3>책은 어떻게 고르나요</h3>
+    <p>고른 이유가 두드러지고 주제가 많이 겹치는 책을 먼저 찾아요. 비슷하게 잘 맞는 책끼리는 AI 답변에 덜 나온 책을 앞에 둬요. 카페, 음악, 범위는 책의 점수와 순서를 바꾸지 않아요.</p>
+    <h3>지도에서 알아 둘 점</h3>
+    <p>책은 어울리는 카페가 있는 지역 쪽에 놓여요. 카페의 정확한 위치는 아니니 지도 링크에서 확인해 주세요. 가기 전에 영업 중인지도 확인해 주세요.</p>
+    <h3>데이터 출처</h3>
+    <p>AI 답변 수는 <a class="footer-under-link" href="https://www.genrank.com/ko-kr" target="_blank" rel="noopener noreferrer">GenRank.com</a> 자료로 셌어요.<span id="guide-week"></span> 책의 주제어와 소개는 AI(Claude)가 정리했고, 책 정보는 한국어 위키백과를 참고했어요.</p>
+    <h3>개인정보</h3>
+    <p>지도와 위치는 이 브라우저에만 저장돼요. 다만 지도 배경을 받을 때 보고 있는 구역이 OpenStreetMap에, 지도나 음악 링크를 누르면 검색어가 그 서비스에 전달돼요.</p>
+    <p><a class="footer-under-link" href="./about/">추천 방법과 출처 자세히 보기</a></p>
+  </div>
+</dialog>
+<!-- 추천 원리와 취향 계산 방법. 내용은 how.mjs가 만든다 -->
+<dialog id="how" class="side-drawer" aria-labelledby="how-title">
+  <div class="drawer-header"><h2 id="how-title" class="drawer-title">추천 원리</h2><form method="dialog"><button class="icon-circle-btn" aria-label="닫기"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></form></div>
+  <div id="how-body" class="drawer-body guide-body"></div>
+</dialog>
+<dialog id="confirm" class="confirm-dialog" aria-labelledby="confirm-title">
+  <h2 id="confirm-title" class="popover-title">새 지도를 시작할까요?</h2>
+  <p id="confirm-text"></p>
+  <form method="dialog" class="confirm-actions"><button class="resume-clean-btn" value="no">취소</button><button class="primary-cta" value="yes">새 지도 시작</button></form>
+</dialog>
+<div id="toast" class="toast-wrap" role="status" aria-live="polite"></div>
 </body>
 </html>

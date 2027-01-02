@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {bookFact, cafeFact, profileFact} from '../src/facts.mjs';
+import {SCORE_ITEMS} from '../src/how.mjs';
+import {AI_SHARE, THEME_SHARE} from '../src/taste.mjs';
+import {TIE, fitness} from '../scripts/lib/rank.mjs';
 import {points, recommend} from '../src/adapter.mjs';
 
 const item = (score, status, mentions, more = {}) => ({score, exposure: {status, mentions, responses: 36, ...more}});
@@ -21,11 +24,14 @@ test('성향 문장은 지수가 있을 때만, 카페 문장은 프랜차이즈
   assert.match(profileFact(data, {ready: true, independence: 0}), /거의 같은 취향/);
   assert.equal(profileFact(data, {ready: true, independence: null}), null);
   assert.equal(profileFact(data, {ready: false, left: 1}), null);
-  const cafe = {region: '성동구'};
-  assert.match(cafeFact({national: {top: 10, chains: 8}}, cafe), /상위 10곳 중 8곳.*성동구 카페/);
-  assert.equal(cafeFact({national: {top: 10, chains: 5}}, cafe), null);
-  assert.equal(cafeFact(null, cafe), null);
-  assert.equal(cafeFact({national: {top: 10, chains: 8}}, null), null);
+  assert.match(cafeFact({national: {top: 10, chains: 8}}), /상위 10곳 중 8곳/);
+  assert.equal(cafeFact({national: {top: 10, chains: 5}}), null);
+  assert.equal(cafeFact(null), null);
+});
+test('추천 원리에 적은 최대 점수가 계산식과 같다', () => {
+  const books = [{themes: ['가'], reasons: {r: 3}, fiction: true}, {themes: ['가'], reasons: {r: 3}, fiction: false}], {parts} = fitness(books)(books[0], books[1], 'r', ['가']);
+  const max = [parts.overlap, parts.reason, parts.focus, TIE, THEME_SHARE + AI_SHARE, parts.kind].map(n => Math.round(n / 3 * 100));
+  assert.deepEqual(SCORE_ITEMS.map(i => i.max), max);
 });
 test('실제 추천의 문장에 적힌 숫자가 자료와 같다', () => {
   const data = JSON.parse(readFileSync(new URL('../src/catalog.json', import.meta.url)));

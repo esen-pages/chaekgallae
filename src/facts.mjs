@@ -27,9 +27,9 @@ export function profileFact(data, profile) {
   return profile.independence <= SAME ? `${who} 자주 권하는 책과 거의 같은 취향이에요.` : `${who} 자주 권하는 책과 ${profile.independence}% 다른 취향이에요.`;
 }
 
-/** 카페: 전국 순위 상위권의 절반 넘게가 프랜차이즈일 때만 쓴다. cafes는 cafes.json, cafe는 pickCafe의 결과다. */
-export function cafeFact(cafes, cafe) {
+/** 카페: 전국 순위 상위권의 절반 넘게가 프랜차이즈일 때만 쓴다. cafes는 cafes.json이다. */
+export function cafeFact(cafes) {
   const {top, chains} = cafes?.national ?? {};
-  if (!cafe || !(chains > top / 2)) return null;
-  return `전국 카페를 물으면 AI는 프랜차이즈를 먼저 말해요. 상위 ${top}곳 중 ${chains}곳이 그래요. 여기는 ${cafe.region} 카페를 물었을 때 나온 곳이에요.`;
+  if (!(chains > top / 2)) return null;
+  return `전국 카페를 물으면 AI는 프랜차이즈를 먼저 말해요. 상위 ${top}곳 중 ${chains}곳이 그래요. 그래서 지역마다 따로 물은 답변에서 프랜차이즈를 빼고 골라요.`;
 }

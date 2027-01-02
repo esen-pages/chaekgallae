@@ -9,6 +9,16 @@ const PICKED = 3;     // 직접 고른 주제는 다른 주제의 세 배로 친
 const REGULARS = 5;   // 같은 장르에서 AI가 가장 자주 권한 책 몇 권을 단골로 볼지
 export const PROFILE_FROM = 3; // 몇 권부터 독서 성향을 보여 줄지
 
+// 취향 밸런스 막대에서 주제를 양쪽으로 나누는 표. 어느 쪽도 아닌 주제는 세지 않는다.
+const SIDES = [
+  {left: '내면', right: '사회',
+    a: ['자아', '고독', '방황', '불안', '광기', '죄책감', '욕망', '상실', '위로', '기억', '이중성', '구원', '삶의 태도', '행복', '습관'],
+    b: ['계급', '권력', '전체주의', '감시', '인종 차별', '편견', '이념', '정의', '노동', '가난', '풍자', '불평등', '국가', '전쟁', '식민지', '분단', '시장', '문명', '독립운동', '연대']},
+  {left: '일상', right: '모험',
+    a: ['일상', '가족', '결혼', '모성', '우정', '학교', '첫사랑', '사랑의 갈등', '인간관계', '습관', '노동', '나이 듦', '어른이 되기', '돈'],
+    b: ['여행', '바다', '용기', '생존', '자연', '마법', '우주', '답사', '살인 사건', '복수', '비밀', '전쟁', '자유', '과학의 힘', '인공지능']},
+];
+
 const round = n => Math.round(n * 100);
 /** AI 답변 중 이 책이 나온 비율. 답변에 없으면 0, 판단을 보류한 책은 null이다. */
 const rateOf = e => e?.status === 'measured' ? e.mentions / e.responses : e?.status === 'unobserved' ? 0 : null;
@@ -59,9 +69,17 @@ export function profileOf(data, history) {
   const regular = regularRates(data.books), counted = books.filter(b => rateOf(b.exposure) !== null)
     .map(b => ({book: b, mentions: b.exposure.mentions, responses: b.exposure.responses, rate: rateOf(b.exposure), regular: regular.get(b.genre)}));
   const sum = key => counted.reduce((s, c) => s + c[key], 0);
+  const independence = sum('regular') ? round(1 - Math.min(1, sum('rate') / sum('regular'))) : null;
+  const share = list => list.reduce((s, t) => s + (themes.get(t) ?? 0), 0);
+  // value는 왼쪽이 차지하는 비율(0~100)이다. 견줄 것이 없는 막대는 뺀다.
+  const balance = [
+    {left: '소설', right: '비소설', value: round(books.filter(b => b.kind === 'fiction').length / books.length)},
+    ...SIDES.filter(s => share([...s.a, ...s.b])).map(({left, right, a, b}) => ({left, right, value: round(share(a) / (share(a) + share(b)))})),
+    ...independence === null ? [] : [{left: 'AI와 비슷', right: 'AI와 다름', value: 100 - independence}],
+  ];
   return {
-    ready: true, themes: top, name: `${josa(joinWords(top), ['을', '를'])} 따라가는 독자`,
-    independence: sum('regular') ? round(1 - Math.min(1, sum('rate') / sum('regular'))) : null,
+    ready: true, balance, themes: top, name: `${josa(joinWords(top), ['을', '를'])} 따라가는 독자`,
+    independence,
     counted, weekStart: data.weekStart,
   };
 }

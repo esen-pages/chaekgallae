@@ -4,7 +4,8 @@ import {joinWords} from '../src/words.mjs';
 import {readTable} from './lib/books.mjs';
 import {pickExamples} from './lib/examples.mjs';
 import {explainer} from './lib/explain.mjs';
-import {cpSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {cpSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import sharp from 'sharp';
 
 const SITE = process.env.SITE_URL ?? 'https://esen-pages.github.io/chaekgallae/';
@@ -13,13 +14,19 @@ const books = new Map(data.books.map(b => [b.id, b]));
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const DESC = '좋아한 점은 이어 가고, 평소 AI 추천에서 놓치기 쉬운 책도 만나 보세요.';
 
-rmSync('dist', {recursive: true, force: true});
-cpSync('src', 'dist', {recursive: true});
-writeFileSync('dist/.nojekyll', '');
+// 만드는 동안 사이트가 비지 않게 옆에 따로 만들고, 다 되면 dist와 한 번에 바꾼다.
+const OUT = 'dist.new';
+// 파일 주소 뒤에 붙이는 버전. 코드나 모양이 바뀌면 주소도 바뀌어, 브라우저에 남은 예전 파일이 새 파일과 섞이지 않는다.
+const code = readdirSync('src').filter(f => /\.(mjs|css)$/.test(f)).sort();
+const VERSION = '?v=' + createHash('sha256').update(code.map(f => readFileSync('src/' + f)).join('\n')).digest('hex').slice(0, 8);
+
+rmSync(OUT, {recursive: true, force: true});
+cpSync('src', OUT, {recursive: true});
+writeFileSync(OUT + '/.nojekyll', '');
 // 카페와 노래를 고를 때 브라우저가 읽는 표. 낱말 목록(words)은 자료를 모을 때만 쓰므로 뺀다.
 const table = name => JSON.parse(readFileSync(`data/${name}.json`, 'utf8'));
-writeFileSync('dist/moods.json', JSON.stringify(table('moods').map(({words, ...mood}) => mood)));
-writeFileSync('dist/regions.json', JSON.stringify(table('regions')));
+writeFileSync(OUT + '/moods.json', JSON.stringify(table('moods').map(({words, ...mood}) => mood)));
+writeFileSync(OUT + '/regions.json', JSON.stringify(table('regions')));
 
 const social = (title, desc, url, image) => `<link rel="canonical" href="${esc(url)}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="책갈래"><meta property="og:locale" content="ko_KR">
@@ -30,7 +37,7 @@ const page = ({title, desc, path, up, image, body, kind = ''}) => `<!doctype htm
 <html lang="ko" class="doc"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
 ${social(title, desc, SITE + path, SITE + image)}
-<link rel="icon" href="${up}icon.svg"><link rel="stylesheet" href="${up}style.css"></head>
+<link rel="icon" href="${up}icon.svg"><link rel="stylesheet" href="${up}style.css${VERSION}"></head>
 <body><main class="page${kind && ' ' + kind}"><a class="brand" href="${up}">책갈래</a>
 ${body}
 </main>${footer(up)}</body></html>`;
@@ -55,18 +62,31 @@ ${lines.map((l, i) => `<text x="80" y="${top + i * size * 1.24}" font-size="${si
   await sharp(Buffer.from(svg)).png({palette: true}).toFile(file);
 }
 
-mkdirSync('dist/og', {recursive: true});
-await card('dist/og/home.png', '좋아한 책에서 뻗어 가는 독서 지도', '최근에 재밌게 읽은 책이 있나요?');
-writeFileSync('dist/index.html', readFileSync('dist/index.html', 'utf8').replace('<link rel="icon"', social('책갈래: 좋아한 책에서 뻗어 가는 독서 지도', DESC, SITE, SITE + 'og/home.png') + '\n<link rel="icon"'));
+mkdirSync(OUT + '/og', {recursive: true});
+await card(OUT + '/og/home.png', '좋아한 책에서 뻗어 가는 독서 지도', '최근에 재밌게 읽은 책이 있나요?');
+writeFileSync(OUT + '/index.html', readFileSync(OUT + '/index.html', 'utf8').replace('<link rel="icon"', social('책갈래: 좋아한 책에서 뻗어 가는 독서 지도', DESC, SITE, SITE + 'og/home.png') + '\n<link rel="icon"'));
 
 // 시작 화면의 빈자리에 추천 예시와 측정 주를 넣는다. 예시는 실제 추천에서 고르므로 자료가 바뀌면 함께 바뀐다.
+/** 첫 화면이 부르는 파일에 버전을 붙인다. 파일끼리 서로 부르는 주소는 importmap이 한꺼번에 바꿔 준다. */
+function addVersion(html) {
+  const map = {imports: Object.fromEntries(code.filter(f => f.endsWith('.mjs')).map(f => ['./' + f, './' + f + VERSION]))};
+  return html.replace(/((?:href|src)="\.\/[\w-]+\.(?:mjs|css))"/g, `$1${VERSION}"`).replace('<link rel="stylesheet"', `<script type="importmap">${JSON.stringify(map)}</script>\n<link rel="stylesheet"`);
+}
 function fillStart(html) {
   const examples = pickExamples(data);
   if (!examples.length) throw new Error('시작 화면에 보여 줄 예시가 없습니다.');
-  const side = (b, label) => `<div class="start-example-book"><span>${label}</span><a href="./${esc(b.pagePath)}">${esc(b.title)}</a><span>답변 ${b.exposure.responses}개 중 ${b.exposure.mentions}개</span></div>`;
+  const side = (b, label, where) => `<span class="ticker-book-${where}"><span class="ticker-caption">${label}</span><span class="ticker-title">${esc(b.title)}</span><span class="ticker-count">답변 ${b.exposure.responses}개 중 ${b.exposure.mentions}개</span></span>`;
+  const arrow = '<svg class="ticker-arrow-svg" viewBox="0 0 80 14" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><path d="M2 7h74M70 2l6 5-6 5"/></svg>';
+  // 지역 고르기 목록. 상위 지역으로 묶고, 수도권과 광역시를 먼저 둔다. 값은 "위도,경도"다.
+  const FIRST = ['서울특별시', '경기도', '인천광역시', '부산광역시', '대구광역시', '대전광역시', '광주광역시', '울산광역시', '세종특별자치시'];
+  const groups = Map.groupBy(table('regions'), r => r.parent ?? r.name), rank = name => (FIRST.indexOf(name) + 1) || 99;
+  const regions = [...groups].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b, 'ko')).map(([name, list]) =>
+    `<optgroup label="${esc(name)}">${list.sort((a, b) => Number(Boolean(a.parent)) - Number(Boolean(b.parent)) || a.name.localeCompare(b.name, 'ko')).map(r => `<option value="${r.lat},${r.lng}"${r.id === 'seoul-jongno' ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</optgroup>`).join('');
   const parts = {
     // 첫 예시만 보이게 둔다. 나머지는 inert라서 누르거나 키보드로 고를 수 없고, app.mjs가 차례로 보여 준다.
-    'start-examples': examples.map(({from, to, reason}, i) => `<div class="start-example${i ? '" inert' : ' is-on"'}>${side(from, 'AI가 자주 말한 책')}<div class="start-example-reason">${esc(reason.label)}</div>${side(to, 'AI가 덜 말한 책')}</div>`).join('\n        '),
+    // 누르면 지도가 열리고, 자바스크립트가 없으면 시작 책의 페이지로 간다.
+    'start-examples': examples.map(({from, to, reason}, i) => `<div class="ticker-slide${i ? '" inert' : ' is-current"'}><a class="ticker-pair" href="./${esc(from.pagePath)}" data-book="${esc(from.id)}" data-reason="${esc(reason.id)}">${side(from, 'AI가 자주 말한 책', 'left')}<span class="ticker-bridge"><span class="ticker-reason">${esc(reason.label)}</span>${arrow}</span>${side(to, 'AI가 덜 말한 책', 'right')}</a></div>`).join('\n        '),
+    regions,
     'start-week': data.weekStart ? `, ${esc(data.weekStart)} 주` : '',
   };
   for (const [name, text] of Object.entries(parts)) {
@@ -76,11 +96,11 @@ function fillStart(html) {
   }
   return html;
 }
-writeFileSync('dist/index.html', fillStart(readFileSync('dist/index.html', 'utf8')));
+writeFileSync(OUT + '/index.html', addVersion(fillStart(readFileSync(OUT + '/index.html', 'utf8'))));
 
 // 시작 화면의 "전체 책 보기"가 여는 목록. 제목을 가나다순으로 놓는다.
-mkdirSync('dist/books', {recursive: true});
-writeFileSync('dist/books/index.html', page({
+mkdirSync(OUT + '/books', {recursive: true});
+writeFileSync(OUT + '/books/index.html', page({
   title: '전체 책 보기 | 책갈래', desc: `책갈래에서 시작할 수 있는 책 ${data.books.length}권입니다.`, path: 'books/', up: '../', image: 'og/home.png',
   body: `<h1>전체 책 보기</h1><p>책갈래에서 시작할 수 있는 책 ${data.books.length}권이에요.</p>
 <ul>${[...data.books].sort((a, b) => a.title.localeCompare(b.title, 'ko')).map(b => `<li><a href="../${esc(b.pagePath)}">${esc(b.title)}</a>${b.author ? ` ${esc(b.author)}` : ''}</li>`).join('')}</ul>`,
@@ -118,8 +138,8 @@ ${c.book.author ? `<p class="rec-author">${esc(c.book.author)}</p>` : ''}<p clas
 for (const b of data.books) {
   const groups = data.groups.filter(g => g.bookId === b.id);
   const desc = `${b.intro} 재밌게 읽었다면 이어지는 다음 책을 만나 보세요.`;
-  mkdirSync('dist/' + b.pagePath, {recursive: true});
-  writeFileSync(`dist/${b.pagePath}index.html`, page({
+  mkdirSync(OUT + '/' + b.pagePath, {recursive: true});
+  writeFileSync(`${OUT}/${b.pagePath}index.html`, page({
     title: `『${b.title}』 다음에 읽을 책 | 책갈래`, desc, path: b.pagePath, up: '../../', image: `og/${b.id}.png`, kind: 'book-page',
     body: `<h1>${esc(b.title)}</h1>${b.author ? `<p class="book-author">${esc(b.author)}</p>` : ''}
 <p class="book-intro">${esc(b.intro)}</p>
@@ -134,18 +154,21 @@ ${groups.map(g => `<section><h2>${esc(joinWords(pickFocus(data, b.id, g.reasonId
 }
 // 이미지 변환은 여러 장을 함께 처리한다.
 for (let i = 0; i < data.books.length; i += 8)
-  await Promise.all(data.books.slice(i, i + 8).map(b => card(`dist/og/${b.id}.png`, b.title, b.author || '이 책에서 이어지는 다음 책')));
+  await Promise.all(data.books.slice(i, i + 8).map(b => card(`${OUT}/og/${b.id}.png`, b.title, b.author || '이 책에서 이어지는 다음 책')));
 
-mkdirSync('dist/about', {recursive: true});
-writeFileSync('dist/about/index.html', page({
+mkdirSync(OUT + '/about', {recursive: true});
+writeFileSync(OUT + '/about/index.html', page({
   title: '추천 방법과 출처 | 책갈래', desc: '책갈래가 책을 고르는 방법, 데이터 출처와 한계를 설명합니다.', path: 'about/', up: '../', image: 'og/home.png',
   body: `<h1>추천 방법과 출처</h1>
 <h2>책을 고르는 방법</h2><ul>
 <li>소설 ${data.books.filter(b => b.kind === 'fiction').length}권과 인문·과학·경제·에세이 같은 비소설 ${data.books.filter(b => b.kind !== 'fiction').length}권의 주제어와 두드러진 점을 AI(Claude)로 정리해 두었어요. 고른 이유가 두드러지고 주제가 많이 겹치는 책부터 찾아요.</li>
 <li>지도에서 지금까지 고른 책과 좋았던 점도 다음 추천에 조금 더해요. 방금 고른 이유가 언제나 더 중요해요.</li>
-<li>세 권이 모두 같은 장르가 되지 않게, 잘 맞는 다른 장르의 책을 한 권 이상 섞어요.</li>
+<li>비슷한 책만 이어지지 않게, 세 권 중 한 권은 되도록 소설과 비소설을 넘나들어요. 잘 맞는 책이 없으면 다른 장르의 책을 섞어요.</li>
 <li>비슷하게 잘 맞는 책끼리는 AI 답변에 덜 나온 책을 앞에 놓아요. 잘 맞는 정도가 크게 다르면 순서를 바꾸지 않아요.</li>
 ${data.maxUnconfirmed ? '<li>너무 낯선 책만 나오지 않도록, 한 번에 보여 주는 세 권 중 두 권 이상은 AI 답변에 나온 적이 있는 책으로 골라요.</li>' : ''}</ul>
+<h2>카페와 음악</h2><ul>
+<li>책의 주제를 분위기로 바꿔, 범위에 걸친 지역의 카페 한 곳과 노래 한 곡을 골라요. 이름과 언급 수는 GenRank.com 자료예요. 곡은 AI 답변에 그 아티스트와 함께 적힌 노래 중에서 골랐어요. 책의 점수와 순서에는 영향을 주지 않아요.</li>
+<li>지도의 책은 카페가 있는 지역 쪽에 놓일 뿐, 카페의 정확한 위치가 아니에요. 위치와 영업 여부는 지도 링크에서 확인해 주세요. 책을 잇는 선도 실제로 걷는 길이 아니에요.</li></ul>
 <h2>추천 점수의 뜻</h2><p>고른 이유와 주제가 얼마나 맞는지에, AI가 덜 언급한 책의 가산점과 지금까지의 선택을 더해 100점으로 바꾼 값이에요. 책의 완성도나 인기를 매긴 점수가 아니고, 같은 책도 어디에서 이어졌는지에 따라 달라져요.</p>
 <h2>AI 언급 수의 뜻</h2>
 <p>GenRank.com이 매주 여러 AI에게 같은 질문을 하고 모은 답변에서 셌어요. 책과 갈래가 맞는 질문만 세고(예: 한국 단편, 로맨스, SF, 베스트셀러), 한 답변에 여러 번 나와도 한 번으로 셉니다.</p>
@@ -153,11 +176,14 @@ ${data.maxUnconfirmed ? '<li>너무 낯선 책만 나오지 않도록, 한 번�
 <h2>한계</h2><p>미리 정리한 책 안에서만 추천하므로 최근 책이나 덜 알려진 책은 없을 수 있어요. 추천 이유는 겹치는 주제어로 자동으로 만든 문장이고, 책 소개는 AI(Claude)가 쓴 초안이라 틀린 곳이 있을 수 있어요.</p>
 <h2>데이터 출처</h2><ul>
 <li><a href="${esc(data.genrankUrl)}">GenRank.com</a>${data.weekStart ? `, ${esc(data.weekStart)} 주` : ' (연결 전)'}</li>
-<li><a href="https://ko.wikipedia.org/">한국어 위키백과</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>. 책 분류와 문서 주소를 참고했고, 각 책의 문서는 책 페이지에 연결했어요.</li></ul>
-<h2>개인정보</h2><p>지도와 읽은 책은 이 기기의 브라우저에만 저장돼요. 서버로 보내지 않습니다.</p>`,
+<li><a href="https://ko.wikipedia.org/">한국어 위키백과</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>. 책 분류와 문서 주소를 참고했고, 각 책의 문서는 책 페이지에 연결했어요.</li>
+<li>지도 배경은 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> 기여자, 지도 도구는 <a href="https://leafletjs.com/">Leaflet</a>이에요.</li></ul>
+<h2>개인정보</h2><p>지도와 읽은 책, 위치, 관심 도서는 이 기기의 브라우저에만 저장돼요. 책갈래 서버로 보내지 않습니다.</p><p>현재 위치는 ‘현재 위치’를 고를 때만 물어봐요. 지도 배경을 받을 때 보고 있는 구역이 OpenStreetMap에 전달되고, 지도나 음악 링크를 누르면 검색어가 그 서비스에 전달돼요. 첫 화면과 지도의 글꼴은 jsDelivr와 Google Fonts에서 받아요.</p>`,
 }));
-writeFileSync('dist/404.html', page({title: '페이지를 찾을 수 없어요 | 책갈래', desc: DESC, path: '', up: new URL(SITE).pathname, image: 'og/home.png', body: `<h1>페이지를 찾을 수 없어요</h1><p>주소가 바뀌었거나 이번 주 자료에서 빠진 책이에요.</p><a class="start btn-primary" href="${new URL(SITE).pathname}">처음으로</a>`}));
+writeFileSync(OUT + '/404.html', page({title: '페이지를 찾을 수 없어요 | 책갈래', desc: DESC, path: '', up: new URL(SITE).pathname, image: 'og/home.png', body: `<h1>페이지를 찾을 수 없어요</h1><p>주소가 바뀌었거나 이번 주 자료에서 빠진 책이에요.</p><a class="start btn-primary" href="${new URL(SITE).pathname}">처음으로</a>`}));
 const urls = ['', 'about/', 'books/', ...data.books.map(b => b.pagePath)];
-writeFileSync('dist/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${esc(SITE + u)}</loc></url>`).join('')}</urlset>`);
-writeFileSync('dist/robots.txt', `User-agent: *\nAllow: /\nSitemap: ${SITE}sitemap.xml\n`);
+writeFileSync(OUT + '/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${esc(SITE + u)}</loc></url>`).join('')}</urlset>`);
+writeFileSync(OUT + '/robots.txt', `User-agent: *\nAllow: /\nSitemap: ${SITE}sitemap.xml\n`);
 console.log(`책 페이지 ${data.books.length}개를 dist에 만들었습니다.`);
+rmSync('dist', {recursive: true, force: true});
+renameSync(OUT, 'dist');
