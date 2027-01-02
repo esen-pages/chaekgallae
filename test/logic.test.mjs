@@ -130,7 +130,7 @@ test('세 권이 모두 같은 장르가 되지 않게 섞고, 없으면 같은 
   const e = {status: 'measured', mentions: 1, responses: 20}, b = (id, genre) => ({id, title: id, author: id, genre, themes: [], exposure: e});
   const books = [b('시작', 'SF'), b('가', 'SF'), b('나', 'SF'), b('다', 'SF'), b('라', '과학')];
   const pick = ids => recommend({books, groups: [{bookId: '시작', reasonId: 'x', candidates: ids.map(bookId => ({bookId}))}]}, {bookId: '시작', reasonId: 'x'}).items;
-  assert.deepEqual(pick(['가', '나', '다', '라']).map(i => i.bookId), ['가', '나', '라']);
+  assert.deepEqual(pick(['가', '나', '다', '라']).map(i => i.bookId), ['가', '라', '나']);
   assert.deepEqual(pick(['가', '나', '다']).map(i => i.bookId), ['가', '나', '다']);
   assert.equal(pick(['가'])[0].exposure, e);
   assert.equal(shelfOf({genres: ['한국'], reasons: {love: 3}, fiction: true}), '일반 소설');
@@ -215,4 +215,16 @@ test('실제 자료에서 소설에서 시작해도 비소설이 함께 나온�
   const fiction = new Set(data.books.filter(b => b.kind === 'fiction').map(b => b.id)), groups = data.groups.filter(g => fiction.has(g.bookId));
   const mixed = groups.filter(g => recommend(data, g).items.some(i => i.book.kind !== 'fiction')).length;
   assert(mixed / groups.length > 0.4, `${mixed}/${groups.length}`);
+});
+test('둘째와 셋째는 앞에 나온 책과 다른 장르에서 고르되, 너무 안 맞으면 점수대로 채운다', () => {
+  const e = {status: 'measured', mentions: 1, responses: 10}, make = (id, genre) => ({id, title: id, author: id, kind: 'fiction', genre, themes: [], exposure: e});
+  const books = [make('시작', 'A'), make('가', 'A'), make('나', 'A'), make('다', 'B'), make('라', 'C')];
+  const pick = last => recommend({books, groups: [{bookId: '시작', reasonId: 'x', candidates: [['가', 2.4], ['나', 2.2], ['다', 1.5], ['라', last]].map(([bookId, score]) => ({bookId, score}))}]}, {bookId: '시작', reasonId: 'x'}).items.map(i => i.bookId).join('');
+  assert.equal(pick(0.9), '가다라', '30점이면 넣는다');
+  assert.equal(pick(0.8), '가나다', '30점이 안 되면 점수대로 채운다');
+});
+test('실제 추천 세 권은 대부분 서로 다른 장르다', () => {
+  const data = JSON.parse(readFileSync(new URL('../src/catalog.json', import.meta.url)));
+  const varied = data.groups.filter(g => new Set(recommend(data, g).items.map(i => i.book.genre)).size === 3).length;
+  assert(varied / data.groups.length > 0.8, `${varied}/${data.groups.length}`);
 });

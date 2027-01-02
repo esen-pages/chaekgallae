@@ -45,7 +45,8 @@ export function pickFocus(data, bookId, reasonId, used = new Set()) {
   return [...focus.filter(t => !used.has(t)), ...focus.filter(t => used.has(t))].slice(0, 2);
 }
 
-const OTHER_KIND_MIN = 40; // 다른 분야의 책은 추천 점수가 이만큼은 되어야 넣는다
+const OTHER_KIND_MIN = 40;  // 다른 분야의 책은 추천 점수가 이만큼은 되어야 넣는다
+const OTHER_GENRE_MIN = 30; // 장르가 다르다는 이유로 앞에 세우는 책도 이만큼은 맞아야 한다
 
 /** 추천 점수를 100점으로 바꾼다. 알고리즘 점수 3점 이상이면 100점이다. */
 export const points = score => Math.round(Math.min(1, score / 3) * 100);
@@ -100,13 +101,20 @@ export function recommend(data, {bookId, reasonId, mapBookIds = [], history = []
       excluded.add(c.bookId);
     }
   };
-  // 두 권은 점수대로 고른다. 둘 다 지금 책과 같은 분야(소설 또는 비소설)면 세 번째는 잘 맞는 다른 분야의 책에 내준다.
-  take(2);
+  // 첫 권은 가장 잘 맞는 책이다. 나머지는 앞에 나온 책과 장르가 겹치지 않게 골라 비슷한 책만 이어지지 않게 한다.
   const {kind} = data.books.find(b => b.id === bookId) ?? {};
-  if (kind && items.every(i => i.book.kind === kind)) take(3, (book, c) => book.kind !== kind && points(c.score) >= OTHER_KIND_MIN);
-  // 그런 책이 없으면 장르라도 다르게 하고, 그래도 없으면 점수대로 채운다.
-  take(3, book => !book.genre || items.length < 2 || items.some(i => i.book.genre !== book.genre));
+  const fits = (c, min) => c.score === undefined || points(c.score) >= min;
+  const newGenre = (book, c) => !book.genre || (items.every(i => i.book.genre !== book.genre) && fits(c, OTHER_GENRE_MIN));
+  take(1);
+  take(2, newGenre);
+  // 여기까지 모두 지금 책과 같은 분야(소설 또는 비소설)면 마지막 자리는 잘 맞는 다른 분야의 책에 내준다.
+  if (kind && items.every(i => i.book.kind === kind)) take(3, (book, c) => book.kind !== kind && fits(c, OTHER_KIND_MIN));
+  take(3, newGenre);
+  // 알맞은 책이 없으면 점수대로 채우되, 마지막 한 권은 세 권이 모두 같은 장르가 되지 않게 고른다.
+  take(2);
+  take(3, book => !book.genre || items.some(i => i.book.genre !== items[0].book.genre) || book.genre !== items[0].book.genre);
   take(3);
+  items.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
   const emptyReason = items.length ? null : group.candidates.length ? 'all_on_map' : 'no_match';
   return {bookId, reasonId, revision:data.revision, isMock:data.isMock,
     weekStart:data.weekStart, genrankUrl:data.genrankUrl, items, emptyReason};
