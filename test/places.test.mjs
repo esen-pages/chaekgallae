@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {artistsOf, cafesOf, isChain, moodsIn, textByCafe} from '../scripts/lib/places.mjs';
+import {artistsOf, cafesOf, isArea, isChain, moodsIn, textByCafe} from '../scripts/lib/places.mjs';
 import {mapLinks, pickArtist, pickCafe, regionsIn} from '../src/places.mjs';
 
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
@@ -35,6 +35,13 @@ test('같은 카페는 합치고 프랜차이즈는 뺀다', () => {
   assert.ok(isChain('투썸플레이스 귀산점') && !isChain('어니언 성수'));
 });
 
+test('거리나 지역 이름은 빼고, 이름이 비슷한 진짜 카페는 남긴다', () => {
+  const areas = ['서순라길 한옥카페 거리', '전포카페거리', '서리단길 카페거리 (물금읍)', '밤리단길', '마산 구산면', '지금지구', '화랑대 철도공원', '커먼그라운드', '뮤지엄 산'];
+  const real = ['카페152길', '스페이스길', '산수로', '성북로', '카페 글린공원', '빵마을카페', '카페 랭리 밤리단길점', '휘낭시에르 일산밤리단길카페 본점', '뮤지엄 산 카페테라스', '카페 운중동', '낙원역'];
+  const cafes = cafesOf({responses: [{status: 'ok', response_text: '', entities: [...areas, ...real].map((name, i) => e('c' + i, name, i + 1))}]}, moods);
+  assert.deepEqual(cafes.map(c => c.name), real);
+});
+
 test('아티스트는 답변 두 개 이상에 나와야 한다', () => {
   const r = {responses: [[e('a', '가'), e('a', '가'), e('b', '나')], [e('a', '가')]].map(entities => ({status: 'ok', entities}))};
   assert.deepEqual(artistsOf(r), [{slug: 'a', name: '가', n: 2}]);
@@ -46,6 +53,7 @@ test('저장한 카페와 음악 자료가 화면에 쓸 조건을 지킨다', (
   assert.ok(cafes.regions.length > 0);
   for (const r of cafes.regions) {
     assert.ok(r.name && r.cafes.length > 0 && r.cafes.length <= 20, r.id);
+    assert.deepEqual(r.cafes.filter(c => isArea(c.name) || isChain(c.name)), [], r.id);
     for (const c of r.cafes) assert.ok(c.slug && c.name && c.n >= 1 && c.n <= r.of && c.moods.every(m => ids.has(m)), c.name);
   }
   assert.ok(new Set(music.questions.map(q => q.genre)).size >= 12, '장르가 다양해야 한다');

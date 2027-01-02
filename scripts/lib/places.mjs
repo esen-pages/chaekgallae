@@ -1,17 +1,25 @@
 // AI 답변에서 카페와 분위기, 아티스트를 뽑는 계산. 파일을 읽거나 쓰지 않는다.
 // 답변 원문은 돌려주지 않는다. 미리 정해 둔 분위기 이름과 나온 횟수만 남긴다.
 
+// 비교용 이름: 띄어쓰기와 기호를 없앤다. "카페 이르리"와 "카페이르리"를 같게 본다.
+const norm = s => s.toLowerCase().replace(/[^0-9a-z가-힣]/g, '');
+const noParen = s => s.replace(/\(.*?\)/g, '');
+
 // 지점이 많아 지도에서 어느 곳인지 찾기 어려운 프랜차이즈. 책과 짝지을 카페에서 뺀다.
 const CHAINS = /^(스타벅스|투썸|메가커피|메가MGC|컴포즈|빽다방|이디야|더벤티|할리스|파스쿠찌|커피빈|폴바셋|뚜레쥬르|파리바게|엔제리너스|매머드)|파스쿠찌$/;
 export const isChain = name => CHAINS.test(name.trim());
+
+// 카페 한 곳이 아니라 거리, 동네, 공원, 쇼핑몰인 이름. 이름의 모양만으로 확실한 것은 '○○ 카페거리'와 '○○리단길'뿐이다.
+// '카페152길'이나 '카페 글린공원'처럼 길이나 공원으로 끝나는 진짜 카페가 있어, 나머지는 답변을 읽고 확인한 이름만 적는다.
+const AREA = /카페\s*거리$|^\S+리단길$/;
+const AREAS = new Set(['마산 구산면', '지금지구', '다산 법조단지', '전포공구길', '성안길', '호수공원 가로수길', '화랑대 철도공원', '노원기차마을', '강동중앙도서관',
+  '현대프리미엄아울렛 스페이스원', '커먼그라운드', '중랑망우공간', '산골수목원', '진주빛마루', '뮤지엄 산'].map(norm));
+export const isArea = name => AREA.test(noParen(name).trim()) || AREAS.has(norm(noParen(name)));
 
 // GenRank 음악 카테고리를 화면에 쓸 짧은 장르 이름으로 바꾼다.
 export const GENRES = {pop: '팝', rnb: '알앤비·소울', ost: 'OST', hiphop: '힙합', rock: '록', indie: '인디', electronic: '일렉트로닉', kpop: '케이팝', latin: '라틴',
   classical: '클래식', jazz: '재즈', country: '컨트리', world: '월드·국악', african: '아프리카', indian: '인도', trot: '트로트', ballad: '발라드', jpop: '제이팝'};
 
-// 비교용 이름: 띄어쓰기와 기호를 없앤다. "카페 이르리"와 "카페이르리"를 같게 본다.
-const norm = s => s.toLowerCase().replace(/[^0-9a-z가-힣]/g, '');
-const noParen = s => s.replace(/\(.*?\)/g, '');
 // "카페 전망"과 "전망 (카페)"처럼 흔한 말만 다른 이름을 같게 본다.
 const core = s => norm(noParen(s)).replace(/카페|커피|베이커리|본점$|cafe|coffee/g, '') || norm(s);
 
@@ -73,7 +81,7 @@ export function cafesOf(result, moods, limit = 20) {
   for (const [index, r] of answersOf(result).entries()) {
     const list = answerEntities(r), texts = textByCafe(r.response_text, list);
     for (const e of list) {
-      if (isChain(e.name)) continue;
+      if (isChain(e.name) || isArea(e.name)) continue;
       const key = core(e.name), c = found.get(key) ?? {slug: e.slug, name: e.name, answers: new Set(), moods: new Set(), rank: 99};
       c.answers.add(index); // 한 답변에 여러 번 나와도 한 번으로 센다
       c.rank = Math.min(c.rank, e.rank ?? 99);
