@@ -60,10 +60,18 @@ export async function createMap(box, {onPick, onClear, onTilesFail}) {
   const safe = side => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-' + side)) || 0;
   /** 지도에서 범례와 아래 패널에 가리지 않는 자리. 왼쪽 위와 오른쪽 아래의 여백이다. */
   const pad = () => matchMedia('(max-width: 768px)').matches ? [L.point(6 + safe('l'), 44), L.point(6 + safe('r'), 92 + safe('b'))] : [L.point(28 + safe('l'), 28), L.point(28, 28 + safe('b'))];
+  // 지도가 움직이는 동안 Leaflet은 새 배율을 무시하거나 먼저 시작한 움직임으로 덮어쓴다. 그사이 온 맞추기는 모아 두었다가 멈춘 뒤에 한 번 한다.
+  const MOVE = 400; // 맞추는 움직임(0.25초)이 확실히 끝나는 시간
+  let moving = 0, zooming = false, again = false;
+  const settle = () => { if (again && !moving && !zooming) { again = false; fit(false); } };
+  view.on('zoomanim', () => { zooming = true; });
+  view.on('zoomend', () => { zooming = false; settle(); });
   /** 범위 전체가 보이게 맞춘다. 눕힌 휴대폰처럼 낮은 화면에서는 카드가 겹치지 않을 만큼만 줄이고, 보이는 책들을 가운데에 둔다. */
   function fit(animate = true) {
     if (!circle) return;
+    if (moving || zooming) { again = true; return; }
     const bounds = circle.getBounds(), [start, end] = pad(), options = {animate: animate && !matchMedia('(prefers-reduced-motion: reduce)').matches};
+    if (options.animate) moving = setTimeout(() => { moving = 0; settle(); }, MOVE);
     const zoom = view.getBoundsZoom(bounds, false, start.add(end)), radius = (view.project(bounds.getNorthEast(), zoom).x - view.project(bounds.getSouthWest(), zoom).x) / 2;
     const card = view.getSize().x <= 768 ? 100 : 150, need = Math.max(card / PIN.w, 46 / PIN.h); // 카드 크기는 map.css의 .pin-book과 같다
     if (radius >= need || !shown.length) { view.fitBounds(bounds, {...options, paddingTopLeft: start, paddingBottomRight: end}); return; }
@@ -115,5 +123,7 @@ export async function createMap(box, {onPick, onClear, onTilesFail}) {
     const [start, end] = pad(), area = L.bounds(start, view.getSize().subtract(end));
     if (books.some(n => !area.contains(view.latLngToContainerPoint([n.at.lat, n.at.lng])))) fit();
   }
-  return {draw, fit, setPlace, reveal, resize: () => view.invalidateSize({animate: false}), pin: id => box.querySelector(`[data-id="${id}"]`)};
+  /** 지도 자리의 크기가 바뀌었을 때. 움직이던 중이면 멈추므로 끝나고 다시 맞춘다. */
+  function resize() { view.invalidateSize({animate: false}); if (moving) again = true; }
+  return {draw, fit, setPlace, reveal, resize, pin: id => box.querySelector(`[data-id="${id}"]`)};
 }
