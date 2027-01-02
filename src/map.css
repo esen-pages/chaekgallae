@@ -2588,11 +2588,9 @@ summary:focus-visible,
   font-size: var(--text-body);
 }
 
-/* AI 언급, 카페, 음악은 카드 하나씩으로 묶는다. 카드 안의 글자만 조금 더 크다 */
+/* AI 언급, 카페, 음악은 카드 하나씩으로 묶는다. 제목만 더 크게 써서 구역이 뚜렷하게 보인다 */
 .panel-card {
-  --text-sub: 18px;
-  --text-body: 16px;
-  font-size: var(--text-body);
+  --text-sub: 20px;
   margin-top: 12px;
   padding: 18px 16px 10px;
   border: 1px solid var(--border);
