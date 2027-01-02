@@ -8,7 +8,6 @@ import {loadPlaces, regionsIn} from './places.mjs';
 import {profilePage, shelfPage} from './profile.mjs';
 import {arrange} from './spots.mjs';
 import * as store from './store.mjs';
-import {profileOf} from './taste.mjs';
 
 const MAX_UNDO = 30, SCREENS = ['start', 'map', 'taste', 'loading', 'error'];
 const DEFAULT_PLACE = {lat: 37.585, lng: 126.98, km: 3, name: '종로구'}; // 위치를 고르기 전의 기본값
@@ -65,10 +64,6 @@ function setScreen(name) {
   for (const s of SCREENS) $(s + '-view').hidden = s !== name;
   if (name !== 'start') return;
   $('resume').hidden = !map;
-  if (!map) return;
-  const p = data && profileOf(data, store.choices(map));
-  $('resume-caption').textContent = `저장된 지도: ${map.nodes[store.ROOT].title}, 고른 책 ${store.chosenOf(map).length}권${p?.ready ? `. ${p.name}` : ''}`
-    + (store.needsPlace(map) ? '. 위에서 고른 위치와 범위로 열려요.' : '');
 }
 
 /* --- 첫 화면의 추천 예시: 4초마다 다음 예시로 바꾼다 --- */
@@ -172,6 +167,7 @@ function syncKm(km) {
   const words = !area ? '' : area.nearest ? `범위 안에 카페 자료가 있는 지역이 없어, 가장 가까운 ${names[0]}에서 카페를 골라요.`
     : `이 범위에 걸친 지역: ${names.slice(0, 4).join(', ')}${names.length > 4 ? ` 외 ${names.length - 4}곳` : ''}`;
   for (const p of PLACES) $(p + '-area').textContent = words;
+  $('start-area').hidden = !area?.nearest; // 걸친 지역 이름은 지도 위 창에서만 보인다
 }
 /** 위치나 범위를 정한다. 지도를 보고 있으면 지도에도 바로 반영한다. */
 function setPlace(next) {

@@ -29,9 +29,9 @@ test('이번 주 사실의 숫자가 자료와 같다', () => {
   }
   for (const f of facts) { assert(f.url.startsWith('https://www.genrank.com/')); assert.match(f.week, /^\d{4}-\d\d-\d\d$/); assert(f.how); }
 });
-test('찾은 사실의 자리는 첫 화면의 책 예시 바로 위다', () => {
+test('찾은 사실의 자리는 첫 화면의 이어서 보기 바로 아래다', () => {
   const html = readFileSync(new URL('../src/index.html', import.meta.url), 'utf8').replace(/<!-- (?!build:).*?-->/g, '');
-  assert.match(html, /<!-- build:start-fact -->\s*<div id="start-examples"/);
+  assert.match(html, /id="resume-btn"[^>]*>이어서 보기<\/button>\s*<\/div>\s*<!-- build:start-fact -->/);
 });
 test('내세울 만한 차이가 없으면 사실을 쓰지 않는다', () => {
   const book = {id: 'a', title: '가', exposure: {status: 'measured', mentions: 1, responses: 20}, questions: [[0, 1]]};

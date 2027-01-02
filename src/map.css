@@ -550,8 +550,8 @@ a {
   color: var(--green);
 }
 
-.start-fact + .ticker-viewport {
-  margin-top: 14px;
+.start-fact + noscript p {
+  margin-top: 16px;
 }
 
 /* Vertically Scrolling Transition Ticker */
@@ -715,13 +715,6 @@ a {
 .resume-clean-btn:hover {
   border-color: #aeb5ba;
   background: #f8f7f3;
-}
-
-.resume-caption {
-  font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
-  max-width: 48ch;
-  color: var(--ink-muted);
 }
 
 /* Minimal Bottom Footer */
@@ -3280,28 +3273,8 @@ label.popover-section,
     margin-top: 12px;
   }
 
-  .start-fact + .ticker-viewport {
-    margin-top: 4px;
-  }
-
   .start-divider {
     margin: 6px 0;
-  }
-
-  .resume-section {
-    flex-flow: row wrap;
-    justify-content: center;
-    gap: 0 12px;
-  }
-
-  .resume-clean-btn {
-    flex-shrink: 0;
-  }
-
-  .resume-caption {
-    flex: 1;
-    min-width: 0;
-    text-align: left;
   }
 
   .start-bottom-meta {
