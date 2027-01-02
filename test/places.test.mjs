@@ -60,6 +60,18 @@ const cafe = (slug, n, ...moods) => ({slug, name: slug, n, moods});
 const CAFES = {weekStart: '2026-12-27', regions: [{id: 'a', name: '성동구', parent: '서울특별시', of: 6, cafes: [cafe('많이', 5), cafe('조용1', 2, 'quiet'), cafe('조용2', 3, 'quiet'), cafe('둘다', 1, 'quiet', 'view')]}]};
 const AREA = {nearest: false, regions: [{id: 'a'}]};
 
+test('곡을 아는 아티스트를 먼저 고르고, 표의 곡이 음악 자료에 들어간다', () => {
+  const artists = [{slug: 'a', name: '가', n: 5}, {slug: 'b', name: '나', n: 2, song: '노래'}];
+  const pick = (list, ...used) => pickArtist({moods: MOODS, music: {questions: [{slug: 'q1', genre: '재즈', text: 'q', of: 6, artists: list}]}}, {id: 'b', themes: ['고독']}, new Set(used));
+  const m = pick(artists);
+  assert.deepEqual([m.name, m.song], ['나', '노래']);
+  assert(decodeURIComponent(m.listen).endsWith('나 노래') && m.questionUrl.endsWith('/q/q1'));
+  assert.equal(pick(artists.slice(0, 1)).song, null, '곡을 모르면 꾸미지 않는다');
+  const songs = load('data/songs.json'), music = load('src/music.json');
+  for (const q of music.questions) for (const a of q.artists) assert.equal(a.song, songs[a.slug], a.name);
+  // 어느 분위기를 골라도 추천할 곡이 있어야 한다.
+  for (const mood of load('data/moods.json')) assert(mood.music.some(s => music.questions.find(q => q.slug === s)?.artists.some(a => a.song)), mood.label);
+});
 test('모든 주제가 분위기로 이어지고, 분위기와 지역 표에 잘못된 값이 없다', () => {
   const moods = load('data/moods.json'), linked = new Set(moods.flatMap(m => m.themes)), regions = load('data/regions.json');
   for (const b of load('src/catalog.json').books) for (const t of b.themes) assert(linked.has(t), `data/moods.json에 없는 주제: ${t}`);

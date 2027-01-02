@@ -1,4 +1,4 @@
-// 책에 어울리는 카페 한 곳과 아티스트 한 팀을 고른다. 책 추천이 끝난 다음에 쓰며, 책의 점수와 순서는 바꾸지 않는다.
+// 책에 어울리는 카페 한 곳과 노래 한 곡을 고른다. 책 추천이 끝난 다음에 쓰며, 책의 점수와 순서는 바꾸지 않는다.
 // 카페와 음악 자료를 못 받아도 책 추천은 계속되도록 파일을 따로 읽는다.
 import {joinWords} from './words.mjs';
 
@@ -46,7 +46,7 @@ export function pickCafe({moods, cafes}, book, area, used = new Set()) {
   const {cafe, region, hits} = pick;
   return {
     slug: cafe.slug, name: cafe.name, regionId: region.id, region: region.name, mentions: cafe.n, responses: region.of, weekStart: cafes.weekStart,
-    moods: hits.map(m => m.label), nearest: area.nearest, url: entityUrl(cafe.slug), maps: mapLinks(region, cafe.name),
+    moods: hits.map(m => m.label), nearest: area.nearest, url: entityUrl(cafe.slug), questionUrl: region.question && questionUrl(region.question), maps: mapLinks(region, cafe.name),
     // 맞는 분위기가 없으면 까닭을 꾸미지 않는다.
     why: hits.length ? `${story(hits[0])}에 어울리는 ${hits[0].label} 카페예요.` : '이 지역을 물었을 때 AI 답변에 나온 카페예요.',
   };
@@ -55,7 +55,7 @@ export function pickCafe({moods, cafes}, book, area, used = new Set()) {
 /** 책 번호로 만든 일정한 수. 같은 분위기의 질문이 여럿일 때 책마다 다른 곳에서 시작하되, 다시 열어도 그대로이게 한다. */
 const seed = id => [...id].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7);
 
-/** 책과 분위기가 맞는 아티스트 한 팀. 지도에 이미 나온 장르(usedGenres)와 아티스트(used)는 되도록 피한다. */
+/** 책과 분위기가 맞는 노래 한 곡. 지도에 이미 나온 장르(usedGenres)와 아티스트(used)는 되도록 피하고, 곡을 아는 아티스트를 먼저 고른다. */
 export function pickArtist({moods, music}, book, used = new Set(), usedGenres = new Set()) {
   const bySlug = new Map(music.questions.map(q => [q.slug, q]));
   const all = moodsOf(moods, book).flatMap(mood => {
@@ -63,17 +63,21 @@ export function pickArtist({moods, music}, book, used = new Set(), usedGenres = 
     return [...list.slice(from), ...list.slice(0, from)].map(question => ({mood, question}));
   });
   const fresh = all.filter(c => !usedGenres.has(c.question.genre));
-  for (const again of [false, true]) for (const {mood, question} of [...fresh, ...all]) {
-    const artist = question.artists.find(a => again || !used.has(a.slug)); // 답변에 많이 나온 순서로 저장되어 있다
+  // 새 아티스트의 곡 → 이미 나온 아티스트의 곡 → 곡을 모르는 아티스트 순서로 찾는다.
+  for (const ok of [a => a.song && !used.has(a.slug), a => a.song, a => !used.has(a.slug), () => true]) for (const {mood, question} of [...fresh, ...all]) {
+    const artist = question.artists.find(ok); // 답변에 많이 나온 순서로 저장되어 있다
     if (artist) return {
-      slug: artist.slug, name: artist.name, genre: question.genre, mentions: artist.n, responses: question.of, weekStart: music.weekStart,
-      question: question.text, mood: mood.label, url: entityUrl(artist.slug), listen: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(artist.name),
+      slug: artist.slug, name: artist.name, song: artist.song ?? null, genre: question.genre, mentions: artist.n, responses: question.of, weekStart: music.weekStart,
+      question: question.text, questionUrl: questionUrl(question.slug), mood: mood.label, url: entityUrl(artist.slug), listen: 'https://www.youtube.com/results?search_query=' + encodeURIComponent([artist.name, artist.song].filter(Boolean).join(' ')),
       why: `${story(mood)}의 분위기에 맞춰 ${question.genre}에서 골랐어요.`,
     };
   }
   return null;
 }
 
+const questionUrl = slug => 'https://www.genrank.com/ko-kr/q/' + encodeURIComponent(slug);
+/** 그 지역의 카페를 물은 GenRank 질문 페이지. 자료가 없으면 null이다. */
+export const cafeQuestion = (cafes, regionId) => { const q = cafes?.regions.find(r => r.id === regionId)?.question; return q ? questionUrl(q) : null; };
 const entityUrl = slug => 'https://www.genrank.com/ko-kr/e/' + encodeURIComponent(slug);
 /** 지역과 카페 이름으로 검색한 지도 화면. '서구', '중구'처럼 여러 도시에 있는 이름에는 도시를 함께 적는다. */
 export function mapLinks({name, parent}, cafe) {

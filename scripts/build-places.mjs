@@ -5,6 +5,7 @@ import {artistsOf, cafesOf, GENRES, isChain} from './lib/places.mjs';
 
 const ROOT = 'raw/places/', DIR = ROOT + readdirSync(ROOT).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().at(-1);
 const read = file => JSON.parse(readFileSync(file, 'utf8')), moods = read('data/moods.json');
+const songs = read('data/songs.json'); // 아티스트마다 한 곡. AI 답변에 그 아티스트와 함께 적힌 노래만 사람이 골라 적었다
 const results = name => readdirSync(DIR).filter(f => new RegExp(`^${name}-\\d+\\.json$`).test(f)).flatMap(f => read(`${DIR}/${f}`).results);
 
 // 가장 새로운 주의 응답만 쓴다. 아직 측정하지 않은 질문은 빼되, 열에 하나보다 많이 빠지면 멈춰 지난 자료를 지킨다.
@@ -36,7 +37,7 @@ function buildCafes() {
 function buildMusic() {
   const want = [...new Set(moods.flatMap(m => m.music))], all = results('music');
   const {weekStart, ready} = latest(want.map(slug => all.find(r => r.question.slug === slug)).filter(Boolean), want.length, '음악');
-  const questions = ready.map(r => ({slug: r.question.slug, text: r.question.text, genre: GENRES[r.question.categories[0].replace('content-music-', '')] ?? '음악', of: answers(r), artists: artistsOf(r)}))
+  const questions = ready.map(r => ({slug: r.question.slug, text: r.question.text, genre: GENRES[r.question.categories[0].replace('content-music-', '')] ?? '음악', of: answers(r), artists: artistsOf(r).map(a => songs[a.slug] ? {...a, song: songs[a.slug]} : a)}))
     .filter(q => q.artists.length);
   const empty = moods.filter(m => !m.music.some(slug => questions.some(q => q.slug === slug)));
   if (empty.length) throw new Error('음악이 없는 분위기: ' + empty.map(m => m.label).join(', '));
