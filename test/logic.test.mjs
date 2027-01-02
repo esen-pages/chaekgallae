@@ -203,3 +203,16 @@ test('나온 책은 나온 질문만 먼저 보이고, 안 나온 책은 질문 
     assert.equal(count(first[0]), none ? `답변 ${first[0].responses}개` : `답변 ${first[0].responses}개 중 ${first[0].mentions}개`);
   }
 });
+
+test('두 권이 같은 분야면 세 번째는 잘 맞는 다른 분야의 책에 내준다', () => {
+  const e = {status: 'measured', mentions: 1, responses: 10}, make = (id, kind) => ({id, title: id, author: id, kind, genre: kind, themes: [], exposure: e});
+  const books = [make('시작', 'fiction'), make('가', 'fiction'), make('나', 'fiction'), make('다', 'fiction'), make('라', 'nonfiction')];
+  const pick = last => recommend({books, groups: [{bookId: '시작', reasonId: 'x', candidates: [['가', 2.4], ['나', 2.2], ['다', 2], ['라', last]].map(([bookId, score]) => ({bookId, score}))}]}, {bookId: '시작', reasonId: 'x'}).items.map(i => i.bookId).join('');
+  assert.equal(pick(1.2), '가나라', '40점이면 넣는다');
+});
+test('실제 자료에서 소설에서 시작해도 비소설이 함께 나온다', () => {
+  const data = JSON.parse(readFileSync(new URL('../src/catalog.json', import.meta.url)));
+  const fiction = new Set(data.books.filter(b => b.kind === 'fiction').map(b => b.id)), groups = data.groups.filter(g => fiction.has(g.bookId));
+  const mixed = groups.filter(g => recommend(data, g).items.some(i => i.book.kind !== 'fiction')).length;
+  assert(mixed / groups.length > 0.4, `${mixed}/${groups.length}`);
+});

@@ -45,6 +45,8 @@ export function pickFocus(data, bookId, reasonId, used = new Set()) {
   return [...focus.filter(t => !used.has(t)), ...focus.filter(t => used.has(t))].slice(0, 2);
 }
 
+const OTHER_KIND_MIN = 40; // 다른 분야의 책은 추천 점수가 이만큼은 되어야 넣는다
+
 /** 추천 점수를 100점으로 바꾼다. 알고리즘 점수 3점 이상이면 100점이다. */
 export const points = score => Math.round(Math.min(1, score / 3) * 100);
 
@@ -83,19 +85,28 @@ export function recommend(data, {bookId, reasonId, mapBookIds = [], history = []
   let unconfirmed = 0;
   // 뺄 책을 먼저 빼야 작가가 몰리지 않게 다시 세울 수 있다.
   const candidates = personalize(data, group.candidates.filter(c => !excluded.has(c.bookId)), history, bookId);
-  // 먼저 장르를 섞어 고르고, 모자라면 같은 장르로 채운다.
-  for (const mix of [true, false]) for (const c of candidates) {
-    if (items.length === 3) break;
-    if (excluded.has(c.bookId)) continue;
-    const book = data.books.find(b => b.id === c.bookId);
-    if (!book) throw new Error('MISSING_BOOK');
-    if (mix && book.genre && items.length === 2 && items.every(i => i.book.genre === book.genre)) continue;
-    const exposure = c.exposure ?? book.exposure, unsure = exposure.status !== 'measured' && !exposure.elsewhere;
-    if (unsure && unconfirmed >= limit) continue;
-    if (unsure) unconfirmed++;
-    items.push({...c, exposure, book});
-    excluded.add(c.bookId);
-  }
+  // 조건(ok)에 맞는 책을 점수 순서대로 count권이 될 때까지 넣는다.
+  const take = (count, ok = () => true) => {
+    for (const c of candidates) {
+      if (items.length >= count) break;
+      if (excluded.has(c.bookId)) continue;
+      const book = data.books.find(b => b.id === c.bookId);
+      if (!book) throw new Error('MISSING_BOOK');
+      if (!ok(book, c)) continue;
+      const exposure = c.exposure ?? book.exposure, unsure = exposure.status !== 'measured' && !exposure.elsewhere;
+      if (unsure && unconfirmed >= limit) continue;
+      if (unsure) unconfirmed++;
+      items.push({...c, exposure, book});
+      excluded.add(c.bookId);
+    }
+  };
+  // 두 권은 점수대로 고른다. 둘 다 지금 책과 같은 분야(소설 또는 비소설)면 세 번째는 잘 맞는 다른 분야의 책에 내준다.
+  take(2);
+  const {kind} = data.books.find(b => b.id === bookId) ?? {};
+  if (kind && items.every(i => i.book.kind === kind)) take(3, (book, c) => book.kind !== kind && points(c.score) >= OTHER_KIND_MIN);
+  // 그런 책이 없으면 장르라도 다르게 하고, 그래도 없으면 점수대로 채운다.
+  take(3, book => !book.genre || items.length < 2 || items.some(i => i.book.genre !== book.genre));
+  take(3);
   const emptyReason = items.length ? null : group.candidates.length ? 'all_on_map' : 'no_match';
   return {bookId, reasonId, revision:data.revision, isMock:data.isMock,
     weekStart:data.weekStart, genrankUrl:data.genrankUrl, items, emptyReason};
